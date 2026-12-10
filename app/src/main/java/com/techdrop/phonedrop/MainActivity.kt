@@ -82,8 +82,22 @@ class MainActivity : Activity() {
 
     private var balance = 1500
     private var selectedCaseId = "daily"
+    private var selectedScreen = "cases"
     private var inventory = mutableMapOf<String, Int>()
     private var pendingPhone: Phone? = null
+    private var selectedUpgradeSourceId: String? = null
+    private var selectedUpgradeTargetId: String? = null
+    private val contractSelection = mutableMapOf<String, Int>()
+    private var xp = 0
+    private var lastDailyClaimDay = -1L
+    private val allPhones by lazy { cases.flatMap { it.phones } }
+    private val ranks = listOf(
+        "Бронза" to 0,
+        "Серебро" to 100,
+        "Золото" to 300,
+        "Платина" to 700,
+        "Бриллиант" to 1500
+    )
     private lateinit var content: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,12 +110,14 @@ class MainActivity : Activity() {
 
     private fun loadGame() {
         balance = prefs.getInt("balance", 1500)
+        xp = prefs.getInt("xp", 0)
+        lastDailyClaimDay = prefs.getLong("last_daily_claim_day", -1L)
         val savedInventory = prefs.getString("inventory", "{}") ?: "{}"
         val json = JSONObject(savedInventory)
-        val allPhones = cases.flatMap { it.phones }.associateBy { it.id }
-        pendingPhone = allPhones[prefs.getString("pendingPhone", "")]
+        val phoneById = allPhones.associateBy { it.id }
+        pendingPhone = phoneById[prefs.getString("pendingPhone", "")]
         for (key in json.keys()) {
-            if (key in allPhones) {
+            if (key in phoneById) {
                 val count = json.optInt(key, 0)
                 if (count > 0) inventory[key] = count
             }
@@ -113,6 +129,8 @@ class MainActivity : Activity() {
         inventory.forEach { (id, count) -> json.put(id, count) }
         prefs.edit()
             .putInt("balance", balance)
+            .putInt("xp", xp)
+            .putLong("last_daily_claim_day", lastDailyClaimDay)
             .putString("inventory", json.toString())
             .putString("pendingPhone", pendingPhone?.id.orEmpty())
             .apply()
@@ -131,12 +149,55 @@ class MainActivity : Activity() {
         setContentView(scroll)
 
         addText("📱  PhoneDrop", 28, Color.WHITE, bold = true, bottom = 4)
-        addText("Открывай кейсы и собирай телефоны", 14, mutedColor, bottom = 20)
+        addText("Кейсы, апгрейды и коллекция телефонов", 14, mutedColor, bottom = 16)
         addBalanceCard()
+        addNavigation()
+        pendingPhone?.let { addRevealCard(it) }
+        when (selectedScreen) {
+            "upgrade" -> addUpgradeScreen()
+            "contract" -> addContractScreen()
+            "profile" -> addProfileScreen()
+            else -> addCasesScreen()
+        }
+    }
+
+    private fun addNavigation() {
+        val tabs = listOf(
+            "cases" to "Кейсы",
+            "upgrade" to "Апгрейд",
+            "contract" to "Контракт",
+            "profile" to "Профиль"
+        )
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val horizontal = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+        tabs.forEach { (screen, title) ->
+            val selected = selectedScreen == screen
+            val button = Button(this).apply {
+                text = title
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(if (selected) Color.WHITE else mutedColor)
+                background = rounded(if (selected) accentColor else cardColor, 12)
+                stateListAnimator = null
+                setOnClickListener {
+                    selectedScreen = screen
+                    render()
+                }
+            }
+            row.addView(button, LinearLayout.LayoutParams(dp(96), dp(44)).apply {
+                marginEnd = dp(8)
+            })
+        }
+        content.addView(horizontal, marginBottom(16))
+    }
+
+    private fun addCasesScreen() {
         addSectionTitle("ВЫБЕРИ КЕЙС")
         addCasePicker()
         addSelectedCase()
-        pendingPhone?.let { addRevealCard(it) }
         addInventory()
     }
 
@@ -175,10 +236,8 @@ class MainActivity : Activity() {
                 minWidth = 0
                 stateListAnimator = null
                 setOnClickListener {
-                    if (pendingPhone == null) {
-                        selectedCaseId = case.id
-                        render()
-                    }
+                    selectedCaseId = case.id
+                    render()
                 }
             }
             row.addView(button, LinearLayout.LayoutParams(-2, dp(48)).apply {
@@ -250,11 +309,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(12, 40, 31))
             background = rounded(greenColor, 12)
             setOnClickListener {
-                balance += phone.price
-                pendingPhone = null
-                saveGame()
-                render()
-                toast("Телефон продан")
+                settleCaseDrop(keep = false)
             }
         }
         val keep = Button(this).apply {
@@ -264,11 +319,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = rounded(accentColor, 12)
             setOnClickListener {
-                inventory[phone.id] = (inventory[phone.id] ?: 0) + 1
-                pendingPhone = null
-                saveGame()
-                render()
-                toast("Телефон добавлен в коллекцию")
+                settleCaseDrop(keep = true)
             }
         }
         buttons.addView(sell, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
@@ -277,12 +328,333 @@ class MainActivity : Activity() {
         content.addView(card, marginBottom(20))
     }
 
+    private fun settleCaseDrop(keep: Boolean) {
+        val phone = pendingPhone ?: return
+        if (keep) {
+            inventory[phone.id] = (inventory[phone.id] ?: 0) + 1
+        } else {
+            balance += phone.price
+        }
+        pendingPhone = null
+        xp += 10
+        saveGame()
+        render()
+        toast(if (keep) "Телефон добавлен в коллекцию · +10 XP" else "Телефон продан · +10 XP")
+    }
+
+    private fun addUpgradeScreen() {
+        addSectionTitle("КОЛЕСО АПГРЕЙДА")
+        val owned = ownedPhones()
+        if (owned.isEmpty()) {
+            addEmptyCard("Для апгрейда нужен телефон", "Открой кейс и оставь выпавшую модель себе.")
+            return
+        }
+        if (owned.none { it.first.id == selectedUpgradeSourceId }) {
+            selectedUpgradeSourceId = null
+            selectedUpgradeTargetId = null
+        }
+
+        val intro = panel()
+        intro.addView(text("🎡", 40, Color.WHITE, bottom = 4))
+        intro.addView(text("Поставь телефон на кон", 18, Color.WHITE, bold = true, bottom = 4))
+        intro.addView(text(
+            "Выбери модель подороже. При неудаче исходный телефон будет потерян. Шанс показывается до запуска.",
+            13, mutedColor
+        ))
+        content.addView(intro, marginBottom(12))
+
+        addSectionTitle("1 · ВЫБЕРИ СВОЙ ТЕЛЕФОН")
+        owned.forEach { (phone, count) ->
+            val selected = selectedUpgradeSourceId == phone.id
+            val button = Button(this).apply {
+                text = "${if (selected) "✓ " else ""}${phone.model} ×$count  ·  ${format(phone.price)} 🪙"
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = rounded(if (selected) accentColor else cardColor, 12)
+                setOnClickListener {
+                    selectedUpgradeSourceId = phone.id
+                    selectedUpgradeTargetId = null
+                    render()
+                }
+            }
+            content.addView(button, marginBottom(8))
+        }
+
+        val source = allPhones.firstOrNull { it.id == selectedUpgradeSourceId } ?: return
+        addSectionTitle("2 · ВЫБЕРИ ЦЕЛЕВОЙ ТЕЛЕФОН")
+        val targets = allPhones
+            .filter { it.price > source.price }
+            .sortedBy { it.price }
+            .take(8)
+        if (targets.isEmpty()) {
+            addEmptyCard("Нет доступной цели", "У этой модели нет телефона дороже для апгрейда.")
+            return
+        }
+        targets.forEach { target ->
+            val selected = selectedUpgradeTargetId == target.id
+            val chance = upgradeChance(source, target)
+            val button = Button(this).apply {
+                text = "${if (selected) "✓ " else ""}${target.model}  ·  ${format(target.price)} 🪙  ·  ${chance.toInt()}%"
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = rounded(if (selected) Color.rgb(91, 61, 143) else cardColor, 12)
+                setOnClickListener {
+                    selectedUpgradeTargetId = target.id
+                    render()
+                }
+            }
+            content.addView(button, marginBottom(8))
+        }
+
+        val target = targets.firstOrNull { it.id == selectedUpgradeTargetId }
+        if (target != null) {
+            val wheel = text("🎡", 64, Color.WHITE)
+            wheel.gravity = Gravity.CENTER
+            content.addView(wheel, LinearLayout.LayoutParams(-1, dp(88)))
+            val spinButton = Button(this).apply {
+                text = "КРУТИТЬ · ШАНС ${upgradeChance(source, target).toInt()}%"
+                textSize = 14f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = rounded(accentColor, 14)
+                setOnClickListener {
+                    isEnabled = false
+                    wheel.animate()
+                        .rotationBy(1080f)
+                        .setDuration(900)
+                        .withEndAction { resolveUpgrade(source, target) }
+                        .start()
+                }
+            }
+            content.addView(spinButton, LinearLayout.LayoutParams(-1, dp(54)).apply {
+                topMargin = dp(8)
+            })
+        }
+    }
+
+    private fun upgradeChance(source: Phone, target: Phone): Double =
+        (source.price * 80.0 / target.price).coerceIn(1.0, 75.0)
+
+    private fun resolveUpgrade(source: Phone, target: Phone) {
+        if ((inventory[source.id] ?: 0) <= 0 || target.price <= source.price) {
+            toast("Не удалось запустить апгрейд: проверь выбранные телефоны")
+            selectedUpgradeSourceId = null
+            selectedUpgradeTargetId = null
+            render()
+            return
+        }
+        removePhone(source.id)
+        val success = Random.nextDouble(100.0) < upgradeChance(source, target)
+        if (success) inventory[target.id] = (inventory[target.id] ?: 0) + 1
+        xp += 15
+        selectedUpgradeSourceId = null
+        selectedUpgradeTargetId = null
+        saveGame()
+        render()
+        toast(if (success) "Успех! Выпал ${target.model} · +15 XP" else "Не повезло: телефон потерян · +15 XP")
+    }
+
+    private fun addContractScreen() {
+        addSectionTitle("ТЕЛЕФОННЫЙ КОНТРАКТ")
+        contractSelection.toMap().forEach { (id, selected) ->
+            val available = inventory[id] ?: 0
+            if (available == 0) contractSelection.remove(id)
+            else if (selected > available) contractSelection[id] = available
+        }
+        val owned = ownedPhones()
+        if (owned.isEmpty()) {
+            addEmptyCard("Пока нечего объединять", "Собери несколько телефонов из кейсов.")
+            return
+        }
+
+        val selectedCount = contractSelection.values.sum()
+        val selectedValue = owned.sumOf { (phone, _) ->
+            phone.price * (contractSelection[phone.id] ?: 0)
+        }
+        val info = panel()
+        info.addView(text("Объедини минимум 2 телефона", 17, Color.WHITE, bold = true, bottom = 4))
+        info.addView(text(
+            "Выбрано: $selectedCount  ·  стоимость: ${format(selectedValue)} 🪙\n" +
+                "Контракт заберёт выбранные телефоны и выдаст одну случайную модель не дороже их общей стоимости.",
+            13, mutedColor
+        ))
+        content.addView(info, marginBottom(12))
+        addSectionTitle("ВЫБЕРИ ТЕЛЕФОНЫ")
+
+        owned.forEach { (phone, count) ->
+            val selected = contractSelection[phone.id] ?: 0
+            val row = panel().apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val details = vertical()
+            details.addView(text(phone.model, 13, Color.WHITE, bold = true))
+            details.addView(text("${format(phone.price)} 🪙 · в наличии $count", 11, mutedColor, top = 3))
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+
+            val minus = Button(this).apply {
+                text = "−"
+                isAllCaps = false
+                isEnabled = selected > 0
+                setOnClickListener {
+                    if (selected <= 1) contractSelection.remove(phone.id)
+                    else contractSelection[phone.id] = selected - 1
+                    render()
+                }
+            }
+            row.addView(minus, LinearLayout.LayoutParams(dp(48), dp(44)).apply {
+                marginStart = dp(4)
+            })
+            row.addView(text("$selected", 14, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(28), -2))
+            val plus = Button(this).apply {
+                text = "+"
+                isAllCaps = false
+                isEnabled = selected < count
+                setOnClickListener {
+                    contractSelection[phone.id] = selected + 1
+                    render()
+                }
+            }
+            row.addView(plus, LinearLayout.LayoutParams(dp(48), dp(44)).apply {
+                marginStart = dp(4)
+            })
+            content.addView(row, marginBottom(8))
+        }
+
+        val craft = Button(this).apply {
+            text = "СОБРАТЬ КОНТРАКТ"
+            textSize = 14f
+            isAllCaps = false
+            isEnabled = selectedCount >= 2
+            setTextColor(Color.WHITE)
+            background = rounded(if (isEnabled) accentColor else Color.DKGRAY, 14)
+            setOnClickListener { resolveContract() }
+        }
+        content.addView(craft, LinearLayout.LayoutParams(-1, dp(54)).apply {
+            topMargin = dp(8)
+        })
+    }
+
+    private fun resolveContract() {
+        val selectedCount = contractSelection.values.sum()
+        if (selectedCount < 2) {
+            toast("Выбери минимум два телефона")
+            return
+        }
+        val selectedValue = contractSelection.entries.sumOf { (id, count) ->
+            val phone = allPhones.firstOrNull { it.id == id } ?: return@sumOf 0
+            if ((inventory[id] ?: 0) < count) return@sumOf 0
+            phone.price * count
+        }
+        val validSelection = contractSelection.all { (id, count) ->
+            count > 0 && (inventory[id] ?: 0) >= count && allPhones.any { it.id == id }
+        }
+        if (!validSelection || selectedValue <= 0) {
+            toast("Выбранные телефоны больше недоступны")
+            contractSelection.clear()
+            render()
+            return
+        }
+        val possibleResults = allPhones.filter { it.price <= selectedValue }
+        val result = possibleResults.randomOrNull()
+        if (result == null) {
+            toast("Для этой суммы нет доступного результата")
+            return
+        }
+        contractSelection.forEach { (id, count) ->
+            repeat(count) { removePhone(id) }
+        }
+        inventory[result.id] = (inventory[result.id] ?: 0) + 1
+        contractSelection.clear()
+        xp += 20
+        saveGame()
+        render()
+        toast("Контракт готов: ${result.model} · +20 XP")
+    }
+
+    private fun addProfileScreen() {
+        addSectionTitle("ПРОФИЛЬ И ПРОГРЕСС")
+        val rankIndex = ranks.indexOfLast { xp >= it.second }.coerceAtLeast(0)
+        val (rankName, rankStartXp) = ranks[rankIndex]
+        val rankCard = panel()
+        rankCard.addView(text("🏆  Ранг $rankName", 21, Color.WHITE, bold = true, bottom = 6))
+        rankCard.addView(text("$xp XP всего", 14, Color.rgb(221, 214, 254), bottom = 6))
+        val nextRank = ranks.getOrNull(rankIndex + 1)
+        rankCard.addView(
+            text(
+                if (nextRank == null) "Достигнут максимальный ранг"
+                else "До ранга ${nextRank.first}: ${nextRank.second - xp} XP",
+                13, mutedColor
+            )
+        )
+        content.addView(rankCard, marginBottom(12))
+
+        val today = System.currentTimeMillis() / 86_400_000L
+        val claimedToday = lastDailyClaimDay == today
+        val dailyCard = panel()
+        dailyCard.addView(text("🎁  ЕЖЕДНЕВНЫЙ БОНУС", 13, Color.rgb(196, 181, 253), bold = true, bottom = 6))
+        dailyCard.addView(text("Забирай 150 монет и 20 XP раз в день.", 14, Color.WHITE, bottom = 12))
+        val claim = Button(this).apply {
+            text = if (claimedToday) "УЖЕ ПОЛУЧЕНО СЕГОДНЯ" else "ЗАБРАТЬ БОНУС"
+            textSize = 13f
+            isAllCaps = false
+            isEnabled = !claimedToday
+            setTextColor(Color.WHITE)
+            background = rounded(if (claimedToday) Color.DKGRAY else greenColor, 12)
+            setOnClickListener { claimDailyBonus() }
+        }
+        dailyCard.addView(claim, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(dailyCard, marginBottom(12))
+
+        val totalValue = ownedPhones().sumOf { (phone, count) -> phone.price * count }
+        val stats = panel()
+        stats.addView(text("Стоимость коллекции", 13, mutedColor, bottom = 4))
+        stats.addView(text("${format(totalValue)} 🪙", 20, Color.WHITE, bold = true))
+        if (nextRank != null) {
+            val progress = ((xp - rankStartXp).coerceAtLeast(0) * 100 /
+                (nextRank.second - rankStartXp)).coerceIn(0, 100)
+            stats.addView(text("Прогресс до следующего ранга: $progress%", 12, mutedColor, top = 8))
+        }
+        content.addView(stats)
+    }
+
+    private fun claimDailyBonus() {
+        val today = System.currentTimeMillis() / 86_400_000L
+        if (lastDailyClaimDay == today) {
+            toast("Ежедневный бонус уже получен")
+            return
+        }
+        lastDailyClaimDay = today
+        balance += 150
+        xp += 20
+        saveGame()
+        render()
+        toast("Получено 150 монет и 20 XP")
+    }
+
+    private fun ownedPhones(): List<Pair<Phone, Int>> = inventory.mapNotNull { (id, count) ->
+        allPhones.firstOrNull { it.id == id }?.let { it to count }
+    }
+
+    private fun removePhone(id: String) {
+        val count = inventory[id] ?: return
+        if (count <= 1) inventory.remove(id) else inventory[id] = count - 1
+    }
+
+    private fun addEmptyCard(title: String, description: String) {
+        val empty = panel()
+        empty.addView(text(title, 16, Color.WHITE, bold = true, bottom = 4))
+        empty.addView(text(description, 13, mutedColor))
+        content.addView(empty)
+    }
+
     private fun addInventory() {
         addSectionTitle("МОЯ КОЛЛЕКЦИЯ")
-        val owned = inventory.mapNotNull { (id, count) ->
-            cases.asSequence().flatMap { it.phones.asSequence() }
-                .firstOrNull { it.id == id }?.let { it to count }
-        }
+        val owned = ownedPhones()
         val totalCount = owned.sumOf { it.second }
         val totalValue = owned.sumOf { (phone, count) -> phone.price * count }
 
