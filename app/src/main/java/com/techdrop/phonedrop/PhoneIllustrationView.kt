@@ -19,14 +19,35 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         Color.rgb(206, 145, 72),
         Color.rgb(91, 116, 190)
     )
-    private val shellColor = colors[Math.floorMod(phone.id.hashCode(), colors.size)]
+    private val shellColor = colors[(phone.id.hashCode() and Int.MAX_VALUE) % colors.size]
+    private val isApple = phone.model.startsWith("iPhone")
+    private val isPixel = phone.model.startsWith("Google Pixel")
+    private val isSamsung = phone.model.startsWith("Samsung")
+    private val isNothing = phone.model.startsWith("Nothing")
+    private val isFoldable = phone.model.contains("Fold", ignoreCase = true)
+    private val isFlip = phone.model.contains("Flip", ignoreCase = true)
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.4f
     }
-    private val lensPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 21, 28) }
+    private val lensRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(113, 116, 128) }
+    private val lensPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(15, 17, 24) }
     private val lensHighlight = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(114, 139, 173) }
+    private val backGradient = LinearGradient(
+        -23f, -53f, 23f, 53f,
+        intArrayOf(
+            Color.rgb(
+                (Color.red(shellColor) + 35).coerceAtMost(255),
+                (Color.green(shellColor) + 35).coerceAtMost(255),
+                (Color.blue(shellColor) + 35).coerceAtMost(255)
+            ),
+            shellColor,
+            Color.rgb(Color.red(shellColor) / 2, Color.green(shellColor) / 2, Color.blue(shellColor) / 2)
+        ),
+        null,
+        Shader.TileMode.CLAMP
+    )
     private val screenGradient = LinearGradient(
         -24f, -58f, 24f, 58f,
         intArrayOf(Color.rgb(41, 47, 76), shellColor, Color.rgb(28, 23, 45)),
@@ -62,22 +83,82 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
         fillPaint.shader = null
         fillPaint.color = Color.rgb(214, 214, 224)
-        canvas.drawRoundRect(RectF(-25f, -55f, 25f, 55f), 11f, 11f, fillPaint)
-        fillPaint.color = shellColor
-        canvas.drawRoundRect(RectF(-23f, -53f, 23f, 53f), 9f, 9f, fillPaint)
-
-        fillPaint.color = Color.argb(110, 0, 0, 0)
-        canvas.drawRoundRect(RectF(-20f, -49f, 1f, -25f), 7f, 7f, fillPaint)
-        floatArrayOf(-43f, -35f, -27f).forEach { y ->
-            canvas.drawCircle(-14f, y, 4.1f, lensPaint)
-            canvas.drawCircle(-15f, y - 1f, 1.2f, lensHighlight)
+        val halfWidth = if (isFoldable) 29f else 25f
+        canvas.drawRoundRect(RectF(-halfWidth, -55f, halfWidth, 55f), 11f, 11f, fillPaint)
+        fillPaint.shader = backGradient
+        canvas.drawRoundRect(RectF(-halfWidth + 2f, -53f, halfWidth - 2f, 53f), 9f, 9f, fillPaint)
+        fillPaint.shader = null
+        drawCameraSystem(canvas)
+        if (isFoldable) {
+            strokePaint.color = Color.argb(105, 255, 255, 255)
+            canvas.drawLine(4f, -50f, 4f, 50f, strokePaint)
+        } else if (isFlip) {
+            strokePaint.color = Color.argb(105, 255, 255, 255)
+            canvas.drawLine(-22f, 0f, 22f, 0f, strokePaint)
         }
-        fillPaint.color = Color.rgb(255, 227, 155)
-        canvas.drawCircle(-3f, -43f, 2.2f, fillPaint)
-
         strokePaint.color = Color.argb(120, 255, 255, 255)
-        canvas.drawRoundRect(RectF(-23f, -53f, 23f, 53f), 9f, 9f, strokePaint)
+        canvas.drawRoundRect(RectF(-halfWidth + 2f, -53f, halfWidth - 2f, 53f), 9f, 9f, strokePaint)
         canvas.restore()
+    }
+
+    private fun drawCameraSystem(canvas: Canvas) {
+        when {
+            isApple -> drawAppleCameras(canvas)
+            isPixel -> drawPixelCameras(canvas)
+            isSamsung -> drawSamsungCameras(canvas)
+            isNothing -> drawNothingCameras(canvas)
+            else -> drawGenericCameras(canvas)
+        }
+    }
+
+    private fun drawAppleCameras(canvas: Canvas) {
+        fillPaint.color = Color.rgb(42, 43, 49)
+        canvas.drawRoundRect(RectF(-20f, -49f, 8f, -20f), 7f, 7f, fillPaint)
+        drawLens(canvas, -13f, -42f, 5f)
+        drawLens(canvas, 1f, -42f, 5f)
+        drawLens(canvas, -13f, -27f, 5f)
+        fillPaint.color = Color.rgb(246, 221, 165)
+        canvas.drawCircle(1f, -27f, 2.3f, fillPaint)
+    }
+
+    private fun drawPixelCameras(canvas: Canvas) {
+        fillPaint.color = Color.rgb(39, 42, 48)
+        canvas.drawRoundRect(RectF(-22f, -47f, 22f, -32f), 7f, 7f, fillPaint)
+        drawLens(canvas, -14f, -39.5f, 4.5f)
+        drawLens(canvas, -2f, -39.5f, 4.5f)
+        fillPaint.color = Color.rgb(246, 221, 165)
+        canvas.drawCircle(13f, -39.5f, 2.2f, fillPaint)
+    }
+
+    private fun drawSamsungCameras(canvas: Canvas) {
+        floatArrayOf(-43f, -31f, -19f).forEach { y -> drawLens(canvas, -14f, y, 4.7f) }
+        fillPaint.color = Color.rgb(248, 224, 172)
+        canvas.drawCircle(0f, -42f, 2.3f, fillPaint)
+    }
+
+    private fun drawNothingCameras(canvas: Canvas) {
+        fillPaint.color = Color.argb(115, 218, 223, 229)
+        canvas.drawCircle(0f, -37f, 17f, fillPaint)
+        drawLens(canvas, -7f, -43f, 5.2f)
+        drawLens(canvas, 7f, -30f, 5.2f)
+        fillPaint.color = Color.argb(185, 225, 228, 231)
+        canvas.drawRoundRect(RectF(-2f, -51f, 2f, -47f), 2f, 2f, fillPaint)
+        canvas.drawRoundRect(RectF(13f, -33f, 19f, -29f), 2f, 2f, fillPaint)
+    }
+
+    private fun drawGenericCameras(canvas: Canvas) {
+        fillPaint.color = Color.rgb(39, 42, 48)
+        canvas.drawRoundRect(RectF(-20f, -49f, 1f, -24f), 7f, 7f, fillPaint)
+        drawLens(canvas, -13f, -43f, 4.5f)
+        drawLens(canvas, -13f, -31f, 4.5f)
+        fillPaint.color = Color.rgb(247, 224, 177)
+        canvas.drawCircle(-2f, -43f, 2.2f, fillPaint)
+    }
+
+    private fun drawLens(canvas: Canvas, x: Float, y: Float, radius: Float) {
+        canvas.drawCircle(x, y, radius + 1.4f, lensRimPaint)
+        canvas.drawCircle(x, y, radius, lensPaint)
+        canvas.drawCircle(x - radius * 0.25f, y - radius * 0.25f, radius * 0.28f, lensHighlight)
     }
 
     private fun drawFrontPhone(canvas: Canvas) {
@@ -97,9 +178,15 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         fillPaint.color = Color.argb(105, 94, 209, 207)
         canvas.drawCircle(-10f, 40f, 17f, fillPaint)
         fillPaint.color = Color.rgb(13, 14, 21)
-        canvas.drawRoundRect(RectF(-9f, -55f, 9f, -49f), 4f, 4f, fillPaint)
-        fillPaint.color = Color.rgb(215, 216, 228)
-        canvas.drawCircle(5f, -52f, 1.3f, fillPaint)
+        if (isApple) {
+            canvas.drawRoundRect(RectF(-9f, -55f, 9f, -49f), 4f, 4f, fillPaint)
+            fillPaint.color = Color.rgb(215, 216, 228)
+            canvas.drawCircle(5f, -52f, 1.3f, fillPaint)
+        } else {
+            canvas.drawCircle(0f, -53f, 2.2f, fillPaint)
+            fillPaint.color = Color.rgb(106, 133, 171)
+            canvas.drawCircle(-0.5f, -53.5f, 0.8f, fillPaint)
+        }
         fillPaint.color = Color.argb(230, 255, 255, 255)
         canvas.drawRoundRect(RectF(-8f, 49f, 8f, 51f), 2f, 2f, fillPaint)
 

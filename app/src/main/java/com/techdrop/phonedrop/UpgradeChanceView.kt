@@ -30,14 +30,13 @@ class UpgradeChanceView(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(171, 255, 67)
+    private val successArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(163, 235, 72)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        setShadowLayer(18f, 0f, 0f, Color.rgb(145, 255, 43))
     }
-    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(190, 255, 83)
+    private val successHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(213, 255, 135)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
@@ -56,13 +55,10 @@ class UpgradeChanceView(
         strokeWidth = 1.1f
     }
     private val endpointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(192, 255, 81)
-        setShadowLayer(10f, 0f, 0f, Color.rgb(149, 255, 49))
+        color = Color.rgb(207, 255, 126)
     }
-    private val pointerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(208, 255, 110)
-        setShadowLayer(8f, 0f, 0f, Color.rgb(150, 255, 55))
-    }
+    private val pointerShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(10, 10, 13) }
+    private val pointerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(226, 255, 175) }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
@@ -88,7 +84,7 @@ class UpgradeChanceView(
         } else {
             successSweep + Random.nextFloat() * (360f - successSweep)
         }
-        return 5 * 360f + pointOnWheel - 90f
+        return 5 * 360f + pointOnWheel
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -103,18 +99,14 @@ class UpgradeChanceView(
         val successSweep = (chancePercent * 3.6).toFloat().coerceIn(3.6f, 270f)
 
         canvas.drawCircle(centerX, centerY, radius + stroke * 0.85f, rimPaint)
-        canvas.save()
-        canvas.rotate(wheelRotation, centerX, centerY)
 
         trackPaint.strokeWidth = stroke
         canvas.drawArc(oval, 0f, 360f, false, trackPaint)
 
-        glowPaint.strokeWidth = stroke * 1.65f
-        canvas.drawArc(oval, 180f, -successSweep, false, glowPaint)
-        glowPaint.clearShadowLayer()
-        arcPaint.strokeWidth = stroke * 0.72f
-        canvas.drawArc(oval, 180f, -successSweep, false, arcPaint)
-        glowPaint.setShadowLayer(18f, 0f, 0f, Color.rgb(145, 255, 43))
+        successArcPaint.strokeWidth = stroke * 0.82f
+        canvas.drawArc(oval, -90f, successSweep, false, successArcPaint)
+        successHighlightPaint.strokeWidth = stroke * 0.18f
+        canvas.drawArc(oval, -90f, successSweep, false, successHighlightPaint)
 
         for (tick in 0 until 24) {
             val angle = Math.toRadians(tick * 15.0)
@@ -130,9 +122,8 @@ class UpgradeChanceView(
             )
         }
 
-        drawEndpoint(canvas, centerX, centerY, radius, 180.0)
-        drawEndpoint(canvas, centerX, centerY, radius, 180.0 - successSweep)
-        canvas.restore()
+        drawEndpoint(canvas, centerX, centerY, radius, -90.0)
+        drawEndpoint(canvas, centerX, centerY, radius, -90.0 + successSweep)
 
         canvas.drawCircle(centerX, centerY, radius * 0.66f, hubPaint)
         canvas.drawCircle(centerX, centerY, radius * 0.66f, hubBorderPaint)
@@ -145,23 +136,24 @@ class UpgradeChanceView(
         canvas.drawText(multiplierLabel, centerX, centerY + size * 0.17f, secondaryTextPaint)
 
         val pointer = Path().apply {
-            moveTo(centerX - size * 0.06f, centerY + radius + stroke * 0.95f)
-            lineTo(centerX + size * 0.06f, centerY + radius + stroke * 0.95f)
-            lineTo(centerX, centerY + radius + stroke * 0.25f)
+            moveTo(centerX, centerY - radius + stroke * 0.05f)
+            lineTo(centerX - size * 0.045f, centerY - radius - stroke * 0.72f)
+            lineTo(centerX + size * 0.045f, centerY - radius - stroke * 0.72f)
             close()
         }
+        canvas.save()
+        canvas.rotate(wheelRotation, centerX, centerY)
+        canvas.drawCircle(centerX, centerY, radius * 0.12f, pointerShadowPaint)
+        canvas.drawPath(pointer, pointerShadowPaint)
         canvas.drawPath(pointer, pointerPaint)
+        canvas.restore()
     }
 
     private fun drawEndpoint(canvas: Canvas, centerX: Float, centerY: Float, radius: Float, angleDegrees: Double) {
         val angle = Math.toRadians(angleDegrees)
         val x = centerX + cos(angle).toFloat() * radius
         val y = centerY + sin(angle).toFloat() * radius
-        canvas.drawCircle(x, y, 7f, endpointPaint)
-        endpointPaint.clearShadowLayer()
-        endpointPaint.color = Color.WHITE
-        canvas.drawCircle(x, y, 3f, endpointPaint)
-        endpointPaint.color = Color.rgb(192, 255, 81)
-        endpointPaint.setShadowLayer(10f, 0f, 0f, Color.rgb(149, 255, 49))
+        canvas.drawCircle(x, y, 5f, endpointPaint)
+        canvas.drawCircle(x, y, 2f, hubPaint)
     }
 }

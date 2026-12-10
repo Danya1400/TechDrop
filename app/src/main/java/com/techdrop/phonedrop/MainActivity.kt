@@ -10,6 +10,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -49,14 +50,18 @@ class MainActivity : Activity() {
             cost = 100,
             description = "Начни коллекцию — внутри популярные модели.",
             phones = listOf(
-                Phone("a15", "Samsung Galaxy A15", "Обычный", 40, 35),
-                Phone("redmi13", "Redmi Note 13", "Обычный", 65, 27),
-                Phone("pixel6a", "Google Pixel 6a", "Редкий", 90, 15),
-                Phone("iphone12", "iPhone 12", "Редкий", 180, 9),
-                Phone("s21fe", "Samsung Galaxy S21 FE", "Эпический", 230, 6),
+                Phone("a15", "Samsung Galaxy A15", "Обычный", 40, 28),
+                Phone("redmi13", "Redmi Note 13", "Обычный", 65, 23),
+                Phone("pixel6a", "Google Pixel 6a", "Редкий", 90, 13),
+                Phone("iphone12", "iPhone 12", "Редкий", 180, 8),
+                Phone("s21fe", "Samsung Galaxy S21 FE", "Эпический", 230, 5),
                 Phone("s22", "Samsung Galaxy S22", "Эпический", 320, 4),
                 Phone("pixel7", "Google Pixel 7", "Эпический", 350, 3),
-                Phone("iphone14pro", "iPhone 14 Pro", "Легендарный", 500, 1)
+                Phone("iphone14pro", "iPhone 14 Pro", "Легендарный", 500, 1),
+                Phone("motoedge50neo", "Motorola Edge 50 Neo", "Редкий", 130, 7),
+                Phone("nord4", "OnePlus Nord 4", "Редкий", 210, 4),
+                Phone("nothing2a", "Nothing Phone (2a)", "Эпический", 190, 3),
+                Phone("honor200", "HONOR 200", "Эпический", 280, 1)
             )
         ),
         Case(
@@ -65,14 +70,17 @@ class MainActivity : Activity() {
             cost = 400,
             description = "Больше шансов на флагманские телефоны.",
             phones = listOf(
-                Phone("pixel8", "Google Pixel 8", "Обычный", 250, 30),
-                Phone("s23", "Samsung Galaxy S23", "Обычный", 330, 25),
-                Phone("iphone13", "iPhone 13", "Редкий", 400, 18),
+                Phone("pixel8", "Google Pixel 8", "Обычный", 250, 25),
+                Phone("s23", "Samsung Galaxy S23", "Обычный", 330, 20),
+                Phone("iphone13", "iPhone 13", "Редкий", 400, 15),
                 Phone("iphone15", "iPhone 15", "Эпический", 650, 10),
                 Phone("s24", "Samsung Galaxy S24", "Эпический", 750, 7),
                 Phone("pixel9", "Google Pixel 9", "Эпический", 850, 4),
                 Phone("zflip6", "Samsung Galaxy Z Flip6", "Легендарный", 1250, 4),
-                Phone("iphone16pro", "iPhone 16 Pro", "Легендарный", 1600, 2)
+                Phone("iphone16pro", "iPhone 16 Pro", "Легендарный", 1600, 2),
+                Phone("xiaomi14", "Xiaomi 14", "Эпический", 900, 5),
+                Phone("oneplus12", "OnePlus 12", "Эпический", 1050, 4),
+                Phone("iphone16", "iPhone 16", "Легендарный", 1400, 4)
             )
         ),
         Case(
@@ -81,14 +89,17 @@ class MainActivity : Activity() {
             cost = 1200,
             description = "Редкие флагманы и самые дорогие модели.",
             phones = listOf(
-                Phone("iphone15pro", "iPhone 15 Pro", "Редкий", 1000, 22),
-                Phone("pixel9pro", "Google Pixel 9 Pro", "Редкий", 1350, 20),
+                Phone("iphone15pro", "iPhone 15 Pro", "Редкий", 1000, 20),
+                Phone("pixel9pro", "Google Pixel 9 Pro", "Редкий", 1350, 18),
                 Phone("fold6", "Samsung Galaxy Z Fold6", "Эпический", 2200, 12),
-                Phone("s24ultra", "Samsung Galaxy S24 Ultra", "Эпический", 3000, 28),
-                Phone("s25ultra", "Samsung Galaxy S25 Ultra", "Эпический", 4000, 5),
+                Phone("s24ultra", "Samsung Galaxy S24 Ultra", "Эпический", 3000, 22),
+                Phone("s25ultra", "Samsung Galaxy S25 Ultra", "Эпический", 4000, 6),
                 Phone("pixel10proxl", "Google Pixel 10 Pro XL", "Легендарный", 4200, 3),
-                Phone("iphone16promax", "iPhone 16 Pro Max", "Легендарный", 4500, 8),
-                Phone("iphone17pro", "iPhone 17 Pro", "Легендарный", 5000, 2)
+                Phone("iphone16promax", "iPhone 16 Pro Max", "Легендарный", 4500, 7),
+                Phone("iphone17pro", "iPhone 17 Pro", "Легендарный", 5000, 2),
+                Phone("iphone17promax", "iPhone 17 Pro Max", "Легендарный", 6500, 3),
+                Phone("vivoX200ultra", "vivo X200 Ultra", "Легендарный", 5700, 5),
+                Phone("pixel10fold", "Google Pixel 10 Pro Fold", "Легендарный", 7200, 2)
             )
         )
     )
@@ -102,6 +113,8 @@ class MainActivity : Activity() {
     private var selectedUpgradeTargetId: String? = null
     private var selectedUpgradeMultiplier: Double? = null
     private var upgradeSpinRunning = false
+    private var caseRevealRunning = false
+    private val contractSelection = mutableMapOf<String, Int>()
     private var xp = 0
     private val allPhones by lazy { cases.flatMap { it.phones } }
     private val ranks = listOf(
@@ -173,6 +186,7 @@ class MainActivity : Activity() {
         pendingPhone?.let { addRevealCard(it) }
         when (selectedScreen) {
             "upgrade" -> addUpgradeScreen()
+            "contract" -> addContractScreen()
             "profile" -> addProfileScreen()
             else -> addCasesScreen()
         }
@@ -182,6 +196,7 @@ class MainActivity : Activity() {
         val tabs = listOf(
             "cases" to "Кейсы",
             "upgrade" to "Апгрейд",
+            "contract" to "Контракт",
             "profile" to "Профиль"
         )
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -199,8 +214,8 @@ class MainActivity : Activity() {
                 background = rounded(if (selected) accentColor else cardColor, 12)
                 stateListAnimator = null
                 setOnClickListener {
-                    if (upgradeSpinRunning) {
-                        toast("Дождись результата апгрейда")
+                    if (upgradeSpinRunning || caseRevealRunning) {
+                        toast("Дождись завершения анимации")
                         return@setOnClickListener
                     }
                     selectedScreen = screen
@@ -260,6 +275,10 @@ class MainActivity : Activity() {
                 minWidth = 0
                 stateListAnimator = null
                 setOnClickListener {
+                    if (caseRevealRunning || upgradeSpinRunning) {
+                        toast("Дождись завершения анимации")
+                        return@setOnClickListener
+                    }
                     selectedCaseId = case.id
                     render()
                 }
@@ -339,6 +358,7 @@ class MainActivity : Activity() {
             total += phone.weight
             roll < total
         }
+        caseRevealRunning = true
         saveGame()
         render(resetScroll = true)
     }
@@ -348,16 +368,52 @@ class MainActivity : Activity() {
             background = gradient(intArrayOf(Color.rgb(57, 39, 78), Color.rgb(34, 30, 42)), 18)
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        card.addView(text("ТЕБЕ ВЫПАЛО!", 12, Color.rgb(196, 181, 253), bold = true, bottom = 8))
-        card.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(88), dp(132)).apply {
+        card.addView(
+            text(
+                if (caseRevealRunning) "КЕЙС ОТКРЫВАЕТСЯ..." else "ТЕБЕ ВЫПАЛО!",
+                12,
+                Color.rgb(196, 181, 253),
+                bold = true,
+                bottom = 8
+            )
+        )
+        val illustration = FrameLayout(this)
+        if (caseRevealRunning) {
+            val caseIcon = text("📦", 62, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+            }
+            illustration.addView(caseIcon, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            illustration.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(-1, -1))
+        }
+        card.addView(illustration, LinearLayout.LayoutParams(dp(100), dp(148)).apply {
             bottomMargin = dp(6)
         })
-        card.addView(text(phone.model, 21, Color.WHITE, bold = true, bottom = 4).apply {
+        val modelLabel = text(
+            if (caseRevealRunning) "Определяем модель..." else phone.model,
+            19,
+            Color.WHITE,
+            bold = true,
+            bottom = 4
+        ).apply {
             gravity = Gravity.CENTER
-        })
-        card.addView(text("${rarityMark(phone.rarity)} ${phone.rarity}  ·  цена ${format(phone.price)} монет", 14, Color.rgb(221, 214, 254), bottom = 14).apply {
+        }
+        card.addView(modelLabel)
+        val valueLabel = text(
+            if (caseRevealRunning) "🎲" else "${rarityMark(phone.rarity)} ${phone.rarity}  ·  цена ${format(phone.price)} монет",
+            14,
+            Color.rgb(221, 214, 254),
+            bottom = 14
+        ).apply {
             gravity = Gravity.CENTER
-        })
+        }
+        card.addView(valueLabel)
+        if (caseRevealRunning) {
+            runCaseRevealAnimation(phone, illustration, modelLabel, valueLabel)
+            content.addView(card, marginBottom(20))
+            return
+        }
+
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val sell = Button(this).apply {
             text = "Продать · ${format(phone.price)}"
@@ -383,6 +439,45 @@ class MainActivity : Activity() {
         buttons.addView(keep, LinearLayout.LayoutParams(0, dp(48), 1f))
         card.addView(buttons)
         content.addView(card, marginBottom(20))
+    }
+
+    private fun runCaseRevealAnimation(
+        prize: Phone,
+        illustration: FrameLayout,
+        modelLabel: TextView,
+        valueLabel: TextView
+    ) {
+        val reel = allPhones.filter { it.id != prize.id }
+        var lastFrame = -1
+        ValueAnimator.ofInt(0, 36).apply {
+            duration = 2200
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener { animator ->
+                val frame = animator.animatedValue as Int
+                if (frame == lastFrame) return@addUpdateListener
+                lastFrame = frame
+                val rollPosition = (frame * (reel.size - 1) / 35)
+                val phone = if (frame == 36) prize else reel[rollPosition]
+                illustration.removeAllViews()
+                illustration.rotationY = (frame % 2) * 10f - 5f
+                val phoneView = PhoneIllustrationView(this@MainActivity, phone)
+                phoneView.scaleX = 0.88f
+                phoneView.scaleY = 0.88f
+                illustration.addView(phoneView, FrameLayout.LayoutParams(-1, -1))
+                modelLabel.text = phone.model
+                valueLabel.text = if (frame == 36) {
+                    "${rarityMark(prize.rarity)} ${prize.rarity}  ·  ${format(prize.price)} монет"
+                } else {
+                    "Определяем дроп..."
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    caseRevealRunning = false
+                    render()
+                }
+            })
+        }.start()
     }
 
     private fun settleCaseDrop(keep: Boolean) {
@@ -433,10 +528,14 @@ class MainActivity : Activity() {
                 detail = "×$count · ${format(phone.price)} 🪙",
                 selected = selected
             ) {
-                selectedUpgradeSourceId = phone.id
-                selectedUpgradeTargetId = null
-                selectedUpgradeMultiplier = null
-                render()
+                if (upgradeSpinRunning) {
+                    toast("Дождись результата апгрейда")
+                } else {
+                    selectedUpgradeSourceId = phone.id
+                    selectedUpgradeTargetId = null
+                    selectedUpgradeMultiplier = null
+                    render()
+                }
             }
             sourceRow.addView(tile, LinearLayout.LayoutParams(dp(104), -2).apply {
                 marginEnd = dp(8)
@@ -477,6 +576,10 @@ class MainActivity : Activity() {
                     12
                 )
                 setOnClickListener {
+                    if (upgradeSpinRunning) {
+                        toast("Дождись результата апгрейда")
+                        return@setOnClickListener
+                    }
                     val matchingTarget = targets.firstOrNull {
                         it.price >= source.price * multiplierOption
                     }
@@ -504,9 +607,13 @@ class MainActivity : Activity() {
                 detail = "${format(target.price)} 🪙 · ${upgradeChance(source, target).toInt()}%",
                 selected = selected
             ) {
-                selectedUpgradeTargetId = target.id
-                selectedUpgradeMultiplier = null
-                render()
+                if (upgradeSpinRunning) {
+                    toast("Дождись результата апгрейда")
+                } else {
+                    selectedUpgradeTargetId = target.id
+                    selectedUpgradeMultiplier = null
+                    render()
+                }
             }
             targetRow.addView(tile, LinearLayout.LayoutParams(dp(104), -2).apply {
                 marginEnd = dp(8)
@@ -595,6 +702,140 @@ class MainActivity : Activity() {
         saveGame()
         render()
         toast(if (success) "Успех! Выпал ${target.model} · +15 XP" else "Не повезло: телефон потерян · +15 XP")
+    }
+
+    private fun addContractScreen() {
+        addSectionTitle("ТЕЛЕФОННЫЙ КОНТРАКТ")
+        val owned = ownedPhones()
+        contractSelection.toMap().forEach { (id, selected) ->
+            val available = inventory[id] ?: 0
+            when {
+                available <= 0 -> contractSelection.remove(id)
+                selected > available -> contractSelection[id] = available
+            }
+        }
+        if (owned.isEmpty()) {
+            addEmptyCard("Пока нечего объединять", "Собери телефоны из кейсов, чтобы создать контракт.")
+            return
+        }
+
+        val selectedCount = contractSelection.values.sum()
+        val selectedValue = owned.sumOf { (phone, _) ->
+            phone.price * (contractSelection[phone.id] ?: 0)
+        }
+        val info = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(47, 37, 57), cardColor), 18)
+        }
+        info.addView(text("Обменивай телефоны на новую модель", 17, Color.WHITE, bold = true, bottom = 5))
+        info.addView(text("Выбери от 2 до 5 телефонов. Результат может стоить дешевле вложенных.", 12, mutedColor))
+        info.addView(text(
+            "Выбрано $selectedCount / 5   ·   стоимость ${format(selectedValue)} 🪙",
+            13, Color.rgb(215, 195, 255), bold = true, top = 10
+        ))
+        content.addView(info, marginBottom(12))
+        addSectionTitle("ТЕЛЕФОНЫ В КОЛЛЕКЦИИ")
+
+        owned.forEach { (phone, count) ->
+            val selected = contractSelection[phone.id] ?: 0
+            val row = panel().apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(
+                    if (selected > 0) Color.rgb(45, 37, 55) else cardColor,
+                    14
+                )
+            }
+            row.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(48), dp(72)).apply {
+                marginEnd = dp(8)
+            })
+            val details = vertical()
+            details.addView(text(phone.model, 12, Color.WHITE, bold = true))
+            details.addView(text("${format(phone.price)} 🪙 · есть $count", 10, mutedColor, top = 4))
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+
+            val minus = Button(this).apply {
+                text = "−"
+                textSize = 17f
+                isAllCaps = false
+                isEnabled = selected > 0
+                setOnClickListener {
+                    if (selected <= 1) contractSelection.remove(phone.id)
+                    else contractSelection[phone.id] = selected - 1
+                    render()
+                }
+            }
+            row.addView(minus, LinearLayout.LayoutParams(dp(40), dp(42)))
+            row.addView(text("$selected", 13, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(26), -2))
+            val plus = Button(this).apply {
+                text = "+"
+                textSize = 17f
+                isAllCaps = false
+                isEnabled = selected < count && selectedCount < 5
+                setOnClickListener {
+                    contractSelection[phone.id] = selected + 1
+                    render()
+                }
+            }
+            row.addView(plus, LinearLayout.LayoutParams(dp(40), dp(42)))
+            content.addView(row, marginBottom(8))
+        }
+
+        val create = Button(this).apply {
+            text = "СОБРАТЬ КОНТРАКТ"
+            textSize = 15f
+            isAllCaps = false
+            isEnabled = selectedCount in 2..5
+            setTextColor(Color.WHITE)
+            background = rounded(if (isEnabled) accentColor else Color.rgb(65, 63, 70), 14)
+            setOnClickListener { resolveContract() }
+        }
+        content.addView(create, LinearLayout.LayoutParams(-1, dp(54)).apply {
+            topMargin = dp(6)
+        })
+    }
+
+    private fun resolveContract() {
+        val selectedCount = contractSelection.values.sum()
+        if (selectedCount !in 2..5) {
+            toast("Выбери от двух до пяти телефонов")
+            return
+        }
+        val validSelection = contractSelection.all { (id, count) ->
+            count > 0 && (inventory[id] ?: 0) >= count && allPhones.any { it.id == id }
+        }
+        if (!validSelection) {
+            contractSelection.clear()
+            render()
+            toast("Коллекция изменилась — выбери телефоны заново")
+            return
+        }
+        val selectedValue = contractSelection.entries.sumOf { (id, count) ->
+            val phone = allPhones.first { it.id == id }
+            phone.price * count
+        }
+        val possibleResults = allPhones.filter { it.price <= selectedValue }
+        val totalWeight = possibleResults.sumOf { it.price.toLong() }
+        if (totalWeight <= 0L) {
+            toast("Для этой суммы нет результата")
+            return
+        }
+
+        var roll = Random.nextLong(totalWeight)
+        val result = possibleResults.first { phone ->
+            roll -= phone.price
+            roll < 0
+        }
+        contractSelection.toMap().forEach { (id, count) ->
+            repeat(count) { removePhone(id) }
+        }
+        inventory[result.id] = (inventory[result.id] ?: 0) + 1
+        contractSelection.clear()
+        xp += 20
+        saveGame()
+        render()
+        toast("Контракт готов: ${result.model} · ${format(result.price)} 🪙 · +20 XP")
     }
 
     private fun addProfileScreen() {
