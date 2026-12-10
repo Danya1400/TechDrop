@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -35,6 +36,12 @@ private data class Case(
     val phones: List<Phone>
 )
 
+private data class CaseRoulette(
+    val frame: FrameLayout,
+    val scroll: HorizontalScrollView,
+    val winningIndex: Int
+)
+
 class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(16, 15, 18)
     private val cardColor = Color.rgb(28, 27, 32)
@@ -50,18 +57,23 @@ class MainActivity : Activity() {
             cost = 100,
             description = "Начни коллекцию — внутри популярные модели.",
             phones = listOf(
-                Phone("a15", "Samsung Galaxy A15", "Обычный", 40, 28),
-                Phone("redmi13", "Redmi Note 13", "Обычный", 65, 23),
-                Phone("pixel6a", "Google Pixel 6a", "Редкий", 90, 13),
-                Phone("iphone12", "iPhone 12", "Редкий", 180, 8),
-                Phone("s21fe", "Samsung Galaxy S21 FE", "Эпический", 230, 5),
+                Phone("a15", "Samsung Galaxy A15", "Обычный", 40, 25),
+                Phone("redmi13", "Redmi Note 13", "Обычный", 65, 20),
+                Phone("pixel6a", "Google Pixel 6a", "Редкий", 90, 12),
+                Phone("iphone12", "iPhone 12", "Редкий", 180, 7),
+                Phone("s21fe", "Samsung Galaxy S21 FE", "Эпический", 230, 4),
                 Phone("s22", "Samsung Galaxy S22", "Эпический", 320, 4),
                 Phone("pixel7", "Google Pixel 7", "Эпический", 350, 3),
                 Phone("iphone14pro", "iPhone 14 Pro", "Легендарный", 500, 1),
                 Phone("motoedge50neo", "Motorola Edge 50 Neo", "Редкий", 130, 7),
                 Phone("nord4", "OnePlus Nord 4", "Редкий", 210, 4),
                 Phone("nothing2a", "Nothing Phone (2a)", "Эпический", 190, 3),
-                Phone("honor200", "HONOR 200", "Эпический", 280, 1)
+                Phone("honor200", "HONOR 200", "Эпический", 280, 1),
+                Phone("redminote17", "Redmi Note 17", "Эпический", 310, 3),
+                Phone("galaxya56", "Samsung Galaxy A56", "Редкий", 190, 2),
+                Phone("iphonese4", "iPhone SE (4-го поколения)", "Эпический", 280, 2),
+                Phone("pocox7pro", "POCO X7 Pro", "Эпический", 220, 1),
+                Phone("realme14proplus", "realme 14 Pro+", "Эпический", 260, 1)
             )
         ),
         Case(
@@ -70,17 +82,22 @@ class MainActivity : Activity() {
             cost = 400,
             description = "Больше шансов на флагманские телефоны.",
             phones = listOf(
-                Phone("pixel8", "Google Pixel 8", "Обычный", 250, 25),
-                Phone("s23", "Samsung Galaxy S23", "Обычный", 330, 20),
-                Phone("iphone13", "iPhone 13", "Редкий", 400, 15),
-                Phone("iphone15", "iPhone 15", "Эпический", 650, 10),
-                Phone("s24", "Samsung Galaxy S24", "Эпический", 750, 7),
-                Phone("pixel9", "Google Pixel 9", "Эпический", 850, 4),
-                Phone("zflip6", "Samsung Galaxy Z Flip6", "Легендарный", 1250, 4),
+                Phone("pixel8", "Google Pixel 8", "Обычный", 250, 22),
+                Phone("s23", "Samsung Galaxy S23", "Обычный", 330, 17),
+                Phone("iphone13", "iPhone 13", "Редкий", 400, 13),
+                Phone("iphone15", "iPhone 15", "Эпический", 650, 8),
+                Phone("s24", "Samsung Galaxy S24", "Эпический", 750, 6),
+                Phone("pixel9", "Google Pixel 9", "Эпический", 850, 3),
+                Phone("zflip6", "Samsung Galaxy Z Flip6", "Легендарный", 1250, 3),
                 Phone("iphone16pro", "iPhone 16 Pro", "Легендарный", 1600, 2),
                 Phone("xiaomi14", "Xiaomi 14", "Эпический", 900, 5),
                 Phone("oneplus12", "OnePlus 12", "Эпический", 1050, 4),
-                Phone("iphone16", "iPhone 16", "Легендарный", 1400, 4)
+                Phone("iphone16", "iPhone 16", "Легендарный", 1400, 4),
+                Phone("zflip7", "Samsung Galaxy Z Flip7", "Легендарный", 1700, 3),
+                Phone("xiaomi15", "Xiaomi 15", "Легендарный", 1450, 3),
+                Phone("oneplus13", "OnePlus 13", "Легендарный", 1650, 2),
+                Phone("iphone17", "iPhone 17", "Легендарный", 1900, 3),
+                Phone("honormagic7pro", "HONOR Magic7 Pro", "Легендарный", 1800, 2)
             )
         ),
         Case(
@@ -89,17 +106,22 @@ class MainActivity : Activity() {
             cost = 1200,
             description = "Редкие флагманы и самые дорогие модели.",
             phones = listOf(
-                Phone("iphone15pro", "iPhone 15 Pro", "Редкий", 1000, 20),
-                Phone("pixel9pro", "Google Pixel 9 Pro", "Редкий", 1350, 18),
-                Phone("fold6", "Samsung Galaxy Z Fold6", "Эпический", 2200, 12),
-                Phone("s24ultra", "Samsung Galaxy S24 Ultra", "Эпический", 3000, 22),
-                Phone("s25ultra", "Samsung Galaxy S25 Ultra", "Эпический", 4000, 6),
-                Phone("pixel10proxl", "Google Pixel 10 Pro XL", "Легендарный", 4200, 3),
-                Phone("iphone16promax", "iPhone 16 Pro Max", "Легендарный", 4500, 7),
+                Phone("iphone15pro", "iPhone 15 Pro", "Редкий", 1000, 18),
+                Phone("pixel9pro", "Google Pixel 9 Pro", "Редкий", 1350, 16),
+                Phone("fold6", "Samsung Galaxy Z Fold6", "Эпический", 2200, 11),
+                Phone("s24ultra", "Samsung Galaxy S24 Ultra", "Эпический", 3000, 20),
+                Phone("s25ultra", "Samsung Galaxy S25 Ultra", "Эпический", 4000, 5),
+                Phone("pixel10proxl", "Google Pixel 10 Pro XL", "Легендарный", 4200, 2),
+                Phone("iphone16promax", "iPhone 16 Pro Max", "Легендарный", 4500, 6),
                 Phone("iphone17pro", "iPhone 17 Pro", "Легендарный", 5000, 2),
                 Phone("iphone17promax", "iPhone 17 Pro Max", "Легендарный", 6500, 3),
                 Phone("vivoX200ultra", "vivo X200 Ultra", "Легендарный", 5700, 5),
-                Phone("pixel10fold", "Google Pixel 10 Pro Fold", "Легендарный", 7200, 2)
+                Phone("pixel10fold", "Google Pixel 10 Pro Fold", "Легендарный", 7200, 2),
+                Phone("iphoneair", "iPhone Air", "Легендарный", 6200, 2),
+                Phone("fold7", "Samsung Galaxy Z Fold7", "Легендарный", 8500, 3),
+                Phone("xiaomi17ultra", "Xiaomi 17 Ultra", "Легендарный", 8000, 2),
+                Phone("vivox300ultra", "vivo X300 Ultra", "Легендарный", 7600, 2),
+                Phone("honormagic8pro", "HONOR Magic8 Pro", "Легендарный", 6500, 1)
             )
         )
     )
@@ -293,7 +315,9 @@ class MainActivity : Activity() {
     private fun addSelectedCase() {
         val case = cases.first { it.id == selectedCaseId }
         val card = panel()
-        card.addView(text("📦", 42, Color.WHITE, bottom = 4))
+        card.addView(caseHero(case), LinearLayout.LayoutParams(-1, dp(138)).apply {
+            bottomMargin = dp(12)
+        })
         card.addView(text(case.name, 22, Color.WHITE, bold = true, bottom = 4))
         card.addView(text(case.description, 14, mutedColor, bottom = 12))
 
@@ -345,6 +369,57 @@ class MainActivity : Activity() {
         content.addView(card, marginBottom(20))
     }
 
+    private fun caseHero(case: Case): FrameLayout {
+        val palette = when (case.id) {
+            "pro" -> intArrayOf(Color.rgb(26, 77, 78), Color.rgb(32, 39, 50))
+            "elite" -> intArrayOf(Color.rgb(93, 62, 33), Color.rgb(38, 31, 37))
+            else -> intArrayOf(Color.rgb(71, 45, 99), Color.rgb(35, 29, 47))
+        }
+        val hero = FrameLayout(this).apply {
+            background = gradient(palette, 16)
+            clipChildren = true
+        }
+        val glow = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(45, 205, 179, 255))
+            }
+        }
+        hero.addView(glow, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER))
+
+        val showcasePhones = case.phones.sortedByDescending { it.price }.take(3)
+        showcasePhones.getOrNull(0)?.let { phone ->
+            hero.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(
+                dp(70), dp(108), Gravity.START or Gravity.CENTER_VERTICAL
+            ).apply {
+                marginStart = dp(24)
+                topMargin = dp(10)
+            })
+            hero.getChildAt(hero.childCount - 1).rotation = -14f
+        }
+        showcasePhones.getOrNull(2)?.let { phone ->
+            hero.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(
+                dp(70), dp(108), Gravity.END or Gravity.CENTER_VERTICAL
+            ).apply {
+                marginEnd = dp(24)
+                topMargin = dp(10)
+            })
+            hero.getChildAt(hero.childCount - 1).rotation = 14f
+        }
+        showcasePhones.getOrNull(1)?.let { phone ->
+            hero.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(dp(82), dp(122), Gravity.CENTER).apply {
+                topMargin = dp(4)
+            })
+        }
+        hero.addView(text("PHONE DROP", 9, Color.argb(180, 255, 255, 255), bold = true).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+            leftMargin = dp(12)
+            topMargin = dp(10)
+        })
+        return hero
+    }
+
     private fun openCase(case: Case) {
         if (pendingPhone != null) return
         if (balance < case.cost) {
@@ -368,51 +443,40 @@ class MainActivity : Activity() {
             background = gradient(intArrayOf(Color.rgb(57, 39, 78), Color.rgb(34, 30, 42)), 18)
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        card.addView(
-            text(
-                if (caseRevealRunning) "КЕЙС ОТКРЫВАЕТСЯ..." else "ТЕБЕ ВЫПАЛО!",
-                12,
-                Color.rgb(196, 181, 253),
-                bold = true,
-                bottom = 8
-            )
-        )
-        val illustration = FrameLayout(this)
         if (caseRevealRunning) {
-            val caseIcon = text("📦", 62, Color.WHITE).apply {
+            card.addView(text("КЕЙС ОТКРЫВАЕТСЯ", 12, Color.rgb(220, 202, 255), bold = true, bottom = 8))
+            val roulette = createCaseRoulette(phone)
+            card.addView(roulette.frame, LinearLayout.LayoutParams(-1, dp(166)).apply {
+                bottomMargin = dp(8)
+            })
+            val modelLabel = text("ЛЕНТА КРУТИТСЯ...", 17, Color.WHITE, bold = true, bottom = 4).apply {
                 gravity = Gravity.CENTER
             }
-            illustration.addView(caseIcon, FrameLayout.LayoutParams(-1, -1))
-        } else {
-            illustration.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(-1, -1))
+            val valueLabel = text("Скоро узнаем, какой телефон выпал", 12, mutedColor).apply {
+                gravity = Gravity.CENTER
+            }
+            card.addView(modelLabel)
+            card.addView(valueLabel)
+            content.addView(card, marginBottom(20))
+            runCaseRevealAnimation(phone, roulette, modelLabel, valueLabel)
+            return
         }
+
+        card.addView(text("ТЕБЕ ВЫПАЛО!", 12, Color.rgb(196, 181, 253), bold = true, bottom = 8))
+        val illustration = FrameLayout(this)
+        illustration.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(-1, -1))
         card.addView(illustration, LinearLayout.LayoutParams(dp(100), dp(148)).apply {
             bottomMargin = dp(6)
         })
-        val modelLabel = text(
-            if (caseRevealRunning) "Определяем модель..." else phone.model,
-            19,
-            Color.WHITE,
-            bold = true,
-            bottom = 4
+        card.addView(text(phone.model, 19, Color.WHITE, bold = true, bottom = 4).apply {
+            gravity = Gravity.CENTER
+        })
+        card.addView(text(
+            "${rarityMark(phone.rarity)} ${phone.rarity}  ·  цена ${format(phone.price)} монет",
+            14, Color.rgb(221, 214, 254), bottom = 14
         ).apply {
             gravity = Gravity.CENTER
-        }
-        card.addView(modelLabel)
-        val valueLabel = text(
-            if (caseRevealRunning) "🎲" else "${rarityMark(phone.rarity)} ${phone.rarity}  ·  цена ${format(phone.price)} монет",
-            14,
-            Color.rgb(221, 214, 254),
-            bottom = 14
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-        card.addView(valueLabel)
-        if (caseRevealRunning) {
-            runCaseRevealAnimation(phone, illustration, modelLabel, valueLabel)
-            content.addView(card, marginBottom(20))
-            return
-        }
+        })
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val sell = Button(this).apply {
@@ -441,43 +505,97 @@ class MainActivity : Activity() {
         content.addView(card, marginBottom(20))
     }
 
+    private fun createCaseRoulette(prize: Phone): CaseRoulette {
+        val winningIndex = 34
+        val activeCase = cases.first { it.id == selectedCaseId }
+        val reelPhones = MutableList(40) { activeCase.phones.random() }.apply {
+            this[winningIndex] = prize
+        }
+        val track = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        reelPhones.forEach { phone ->
+            val tile = vertical().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(5), dp(6), dp(5), dp(6))
+                background = rounded(Color.rgb(36, 34, 41), 12)
+            }
+            tile.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(58), dp(82)))
+            tile.addView(text(phone.model, 9, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+            }, LinearLayout.LayoutParams(-1, dp(28)))
+            tile.addView(text("${format(phone.price)} 🪙", 9, greenColor, bold = true).apply {
+                gravity = Gravity.CENTER
+            })
+            track.addView(tile, LinearLayout.LayoutParams(dp(84), -1).apply {
+                marginEnd = dp(8)
+            })
+        }
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+            clipToPadding = false
+            addView(track)
+        }
+        val frame = FrameLayout(this).apply {
+            background = rounded(Color.rgb(24, 23, 28), 14)
+            clipChildren = true
+            clipToPadding = true
+            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            addView(View(this@MainActivity).apply {
+                setBackgroundColor(greenColor)
+                alpha = 0.65f
+            }, FrameLayout.LayoutParams(dp(2), -1, Gravity.CENTER))
+            addView(text("▼", 20, greenColor, bold = true).apply {
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(-2, dp(25), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(View(this@MainActivity).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(24, 23, 28), Color.TRANSPARENT)
+                )
+            }, FrameLayout.LayoutParams(dp(20), -1, Gravity.START))
+            addView(View(this@MainActivity).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.RIGHT_LEFT,
+                    intArrayOf(Color.rgb(24, 23, 28), Color.TRANSPARENT)
+                )
+            }, FrameLayout.LayoutParams(dp(20), -1, Gravity.END))
+        }
+        return CaseRoulette(frame, scroll, winningIndex)
+    }
+
     private fun runCaseRevealAnimation(
         prize: Phone,
-        illustration: FrameLayout,
+        roulette: CaseRoulette,
         modelLabel: TextView,
         valueLabel: TextView
     ) {
-        val reel = allPhones.filter { it.id != prize.id }
-        var lastFrame = -1
-        ValueAnimator.ofInt(0, 36).apply {
-            duration = 2200
-            interpolator = DecelerateInterpolator(1.5f)
-            addUpdateListener { animator ->
-                val frame = animator.animatedValue as Int
-                if (frame == lastFrame) return@addUpdateListener
-                lastFrame = frame
-                val rollPosition = (frame * (reel.size - 1) / 35)
-                val phone = if (frame == 36) prize else reel[rollPosition]
-                illustration.removeAllViews()
-                illustration.rotationY = (frame % 2) * 10f - 5f
-                val phoneView = PhoneIllustrationView(this@MainActivity, phone)
-                phoneView.scaleX = 0.88f
-                phoneView.scaleY = 0.88f
-                illustration.addView(phoneView, FrameLayout.LayoutParams(-1, -1))
-                modelLabel.text = phone.model
-                valueLabel.text = if (frame == 36) {
-                    "${rarityMark(prize.rarity)} ${prize.rarity}  ·  ${format(prize.price)} монет"
-                } else {
-                    "Определяем дроп..."
+        roulette.scroll.post {
+            if (!caseRevealRunning) return@post
+            val tileStep = dp(84 + 8)
+            val winningCenter = dp(12) + roulette.winningIndex * tileStep + dp(42)
+            val destination = (winningCenter - roulette.scroll.width / 2)
+                .coerceIn(0, roulette.scroll.getChildAt(0).width - roulette.scroll.width)
+            ValueAnimator.ofInt(0, destination).apply {
+                duration = 4600
+                interpolator = DecelerateInterpolator(1.7f)
+                addUpdateListener { animator ->
+                    roulette.scroll.scrollTo(animator.animatedValue as Int, 0)
                 }
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    caseRevealRunning = false
-                    render()
-                }
-            })
-        }.start()
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        modelLabel.text = prize.model
+                        valueLabel.text = "${rarityMark(prize.rarity)} ${format(prize.price)} 🪙"
+                        caseRevealRunning = false
+                        render()
+                    }
+                })
+            }.start()
+        }
     }
 
     private fun settleCaseDrop(keep: Boolean) {
@@ -842,7 +960,9 @@ class MainActivity : Activity() {
         addSectionTitle("ПРОФИЛЬ И ПРОГРЕСС")
         val rankIndex = ranks.indexOfLast { xp >= it.second }.coerceAtLeast(0)
         val (rankName, rankStartXp) = ranks[rankIndex]
-        val rankCard = panel()
+        val rankCard = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(51, 40, 64), cardColor), 18)
+        }
         rankCard.addView(text("🏆  Ранг $rankName", 21, Color.WHITE, bold = true, bottom = 6))
         rankCard.addView(text("$xp XP всего", 14, Color.rgb(221, 214, 254), bottom = 6))
         val nextRank = ranks.getOrNull(rankIndex + 1)
@@ -853,17 +973,31 @@ class MainActivity : Activity() {
                 13, mutedColor
             )
         )
+        if (nextRank != null) {
+            val progress = ((xp - rankStartXp).coerceAtLeast(0) * 100 /
+                (nextRank.second - rankStartXp)).coerceIn(0, 100)
+            val progressTrack = FrameLayout(this).apply {
+                background = rounded(Color.rgb(50, 47, 57), 6)
+            }
+            val progressFill = View(this).apply {
+                background = gradient(intArrayOf(Color.rgb(213, 255, 135), greenColor), 6)
+            }
+            progressTrack.addView(progressFill, FrameLayout.LayoutParams(0, -1, Gravity.START))
+            progressTrack.post {
+                val params = progressFill.layoutParams as FrameLayout.LayoutParams
+                params.width = progressTrack.width * progress / 100
+                progressFill.layoutParams = params
+            }
+            rankCard.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(9)).apply {
+                topMargin = dp(12)
+            })
+        }
         content.addView(rankCard, marginBottom(12))
 
         val totalValue = ownedPhones().sumOf { (phone, count) -> phone.price * count }
         val stats = panel()
         stats.addView(text("Стоимость коллекции", 13, mutedColor, bottom = 4))
         stats.addView(text("${format(totalValue)} 🪙", 20, Color.WHITE, bold = true))
-        if (nextRank != null) {
-            val progress = ((xp - rankStartXp).coerceAtLeast(0) * 100 /
-                (nextRank.second - rankStartXp)).coerceIn(0, 100)
-            stats.addView(text("Прогресс до следующего ранга: $progress%", 12, mutedColor, top = 8))
-        }
         content.addView(stats)
     }
 

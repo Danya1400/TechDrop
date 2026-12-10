@@ -23,6 +23,8 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
     private val isApple = phone.model.startsWith("iPhone")
     private val isPixel = phone.model.startsWith("Google Pixel")
     private val isSamsung = phone.model.startsWith("Samsung")
+    private val isXiaomi = phone.model.startsWith("Xiaomi") ||
+        phone.model.startsWith("Redmi") || phone.model.startsWith("POCO")
     private val isNothing = phone.model.startsWith("Nothing")
     private val isFoldable = phone.model.contains("Fold", ignoreCase = true)
     private val isFlip = phone.model.contains("Flip", ignoreCase = true)
@@ -106,6 +108,7 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
             isApple -> drawAppleCameras(canvas)
             isPixel -> drawPixelCameras(canvas)
             isSamsung -> drawSamsungCameras(canvas)
+            isXiaomi -> drawXiaomiCameras(canvas)
             isNothing -> drawNothingCameras(canvas)
             else -> drawGenericCameras(canvas)
         }
@@ -113,12 +116,21 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
     private fun drawAppleCameras(canvas: Canvas) {
         fillPaint.color = Color.rgb(42, 43, 49)
-        canvas.drawRoundRect(RectF(-20f, -49f, 8f, -20f), 7f, 7f, fillPaint)
-        drawLens(canvas, -13f, -42f, 5f)
-        drawLens(canvas, 1f, -42f, 5f)
-        drawLens(canvas, -13f, -27f, 5f)
-        fillPaint.color = Color.rgb(246, 221, 165)
-        canvas.drawCircle(1f, -27f, 2.3f, fillPaint)
+        val isSingleCamera = phone.model.contains("SE") || phone.model.contains("Air")
+        val isPro = phone.model.contains("Pro")
+        if (isSingleCamera) {
+            canvas.drawRoundRect(RectF(-20f, -49f, -5f, -34f), 6f, 6f, fillPaint)
+            drawLens(canvas, -12.5f, -41.5f, 5f)
+        } else {
+            canvas.drawRoundRect(RectF(-20f, -49f, 8f, if (isPro) -20f else -27f), 7f, 7f, fillPaint)
+            drawLens(canvas, -13f, -42f, 5f)
+            drawLens(canvas, 1f, -42f, 5f)
+            if (isPro) {
+                drawLens(canvas, -13f, -27f, 5f)
+                fillPaint.color = Color.rgb(246, 221, 165)
+                canvas.drawCircle(1f, -27f, 2.3f, fillPaint)
+            }
+        }
     }
 
     private fun drawPixelCameras(canvas: Canvas) {
@@ -126,6 +138,7 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         canvas.drawRoundRect(RectF(-22f, -47f, 22f, -32f), 7f, 7f, fillPaint)
         drawLens(canvas, -14f, -39.5f, 4.5f)
         drawLens(canvas, -2f, -39.5f, 4.5f)
+        if (phone.model.contains("Pro")) drawLens(canvas, 9f, -39.5f, 4.2f)
         fillPaint.color = Color.rgb(246, 221, 165)
         canvas.drawCircle(13f, -39.5f, 2.2f, fillPaint)
     }
@@ -134,6 +147,16 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         floatArrayOf(-43f, -31f, -19f).forEach { y -> drawLens(canvas, -14f, y, 4.7f) }
         fillPaint.color = Color.rgb(248, 224, 172)
         canvas.drawCircle(0f, -42f, 2.3f, fillPaint)
+    }
+
+    private fun drawXiaomiCameras(canvas: Canvas) {
+        fillPaint.color = Color.rgb(43, 43, 49)
+        canvas.drawRoundRect(RectF(-21f, -50f, 7f, -21f), 8f, 8f, fillPaint)
+        drawLens(canvas, -13f, -42f, 5f)
+        drawLens(canvas, 0f, -42f, 5f)
+        drawLens(canvas, -13f, -28f, 4.4f)
+        fillPaint.color = Color.rgb(245, 220, 163)
+        canvas.drawCircle(0f, -28f, 2.2f, fillPaint)
     }
 
     private fun drawNothingCameras(canvas: Canvas) {
