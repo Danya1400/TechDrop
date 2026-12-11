@@ -2023,10 +2023,10 @@ class MainActivity : Activity() {
             val setup = panel().apply {
                 background = gradient(intArrayOf(Color.rgb(65, 47, 42), cardColor), 18)
             }
-            setup.addView(text("ПОДКЛЮЧИ FIREBASE", 14, Color.WHITE, bold = true, bottom = 5))
+            setup.addView(text("ПОДКЛЮЧИ SUPABASE", 14, Color.WHITE, bold = true, bottom = 5))
             setup.addView(text(setupError, 12, mutedColor, bottom = 8))
             setup.addView(text(
-                "В Firebase Console включи Email/Password, Firestore и разверни Cloud Functions из папки functions.",
+                "В Supabase создай проект, включи Email Auth и выполни supabase/schema.sql в SQL Editor.",
                 11, Color.rgb(237, 191, 157)
             ))
             content.addView(setup, marginBottom(12))

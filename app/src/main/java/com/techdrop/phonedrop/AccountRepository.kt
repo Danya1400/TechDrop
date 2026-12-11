@@ -1,11 +1,16 @@
 package com.techdrop.phonedrop
 
 import android.content.Context
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.functions.FirebaseFunctions
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 
 data class PlayerAccount(
     val uid: String,
@@ -40,57 +45,24 @@ data class TradeOfferSummary(
 )
 
 class AccountRepository(context: Context) {
-    private val app: FirebaseApp?
-    private val auth: FirebaseAuth?
-    private val firestore: FirebaseFirestore?
-    private val functions: FirebaseFunctions?
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("supabase_session", Context.MODE_PRIVATE)
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val projectUrl = appContext.getString(R.string.supabase_url).trimEnd('/')
+    private val anonKey = appContext.getString(R.string.supabase_anon_key)
 
-    val configurationError: String?
-    val currentUid: String?
-        get() = auth?.currentUser?.uid
-
-    init {
-        val appId = context.getString(R.string.firebase_app_id)
-        val apiKey = context.getString(R.string.firebase_api_key)
-        val projectId = context.getString(R.string.firebase_project_id)
-        val senderId = context.getString(R.string.firebase_sender_id)
-        val configured = listOf(appId, apiKey, projectId, senderId).all {
-            it.isNotBlank() && !it.startsWith("YOUR_")
-        }
-        if (!configured) {
-            app = null
-            auth = null
-            firestore = null
-            functions = null
-            configurationError = "Сначала укажи параметры Firebase в app/src/main/res/values/firebase.xml."
-        } else {
-            val options = FirebaseOptions.Builder()
-                .setApplicationId(appId)
-                .setApiKey(apiKey)
-                .setProjectId(projectId)
-                .setGcmSenderId(senderId)
-                .build()
-            app = try {
-                FirebaseApp.getApps(context).firstOrNull()
-                    ?: FirebaseApp.initializeApp(context, options)
-            } catch (error: IllegalArgumentException) {
-                null
-            } catch (error: IllegalStateException) {
-                null
-            }
-            if (app == null) {
-                auth = null
-                firestore = null
-                functions = null
-                configurationError = "Не удалось инициализировать Firebase. Проверь параметры проекта."
-            } else {
-                auth = FirebaseAuth.getInstance(app!!)
-                firestore = FirebaseFirestore.getInstance(app!!)
-                functions = FirebaseFunctions.getInstance(app!!, "us-central1")
-                configurationError = null
-            }
-        }
+    val configurationError: String? = when {
+        !projectUrl.startsWith("https://") || projectUrl.startsWith("YOUR_") ->
+            "Укажи Supabase Project URL в app/src/main/res/values/supabase.xml."
+        anonKey.isBlank() || anonKey.startsWith("YOUR_") ->
+            "Укажи Supabase anon key в app/src/main/res/values/supabase.xml."
+        else -> null
     }
+
+    val currentUid: String?
+        get() = preferences.getString("uid", null)
+            ?.takeIf { !preferences.getString("refresh_token", null).isNullOrBlank() }
 
     fun signUp(
         email: String,
@@ -98,81 +70,79 @@ class AccountRepository(context: Context) {
         displayName: String,
         initialGame: Map<String, Any>,
         callback: (Result<RemoteProfile>) -> Unit
-    ) {
-        val firebaseAuth = auth ?: return callback(notConfigured())
-        val database = firestore ?: return callback(notConfigured())
-        firebaseAuth.createUserWithEmailAndPassword(email.trim(), password)
-            .addOnSuccessListener { result ->
-                val user = result.user
-                if (user == null) {
-                    callback(Result.failure(IllegalStateException("Firebase не вернул созданный аккаунт.")))
-                    return@addOnSuccessListener
-                }
-                val normalizedName = displayName.trim()
-                val account = PlayerAccount(user.uid, email.trim(), normalizedName, "")
-                val batch = database.batch()
-                batch.set(database.collection("users").document(user.uid), profileDocument(account, initialGame))
-                batch.commit()
-                    .addOnSuccessListener {
-                        callFunction("ensurePrivateAccount", emptyMap()) { indexResult ->
-                            indexResult.fold(
-                                onSuccess = { callback(Result.success(RemoteProfile(account, initialGame))) },
-                                onFailure = {
-                                    firebaseAuth.signOut()
-                                    callback(Result.failure(it))
-                                }
-                            )
-                        }
-                    }
-                    .addOnFailureListener {
-                        firebaseAuth.signOut()
-                        callback(Result.failure(it))
-                    }
+    ) = runAsync(callback) {
+        val response = parseObject(
+            request(
+                "POST",
+                "/auth/v1/signup",
+                JSONObject()
+                    .put("email", email.trim())
+                    .put("password", password)
+                    .put("data", JSONObject().put("display_name", displayName.trim()))
+            )
+        )
+        if (response.optString("access_token").isBlank()) {
+            val user = response.optJSONObject("user") ?: response
+            if (user.optString("id").isNotBlank()) {
+                preferences.edit()
+                    .putString("pending_signup_email", email.trim().lowercase())
+                    .putString("pending_signup_game", initialGame.toJsonObject().toString())
+                    .apply()
+                throw BackendException(
+                    "Аккаунт создан. Подтверди email по ссылке из письма, затем войди в аккаунт."
+                )
             }
-            .addOnFailureListener { callback(Result.failure(it)) }
+            throw BackendException("Supabase не создал аккаунт и не вернул сессию.")
+        }
+        val uid = saveSession(response)
+        callRpc("ensure_profile", JSONObject())
+        updateGame(uid, initialGame)
+        fetchProfile(uid, email.trim())
     }
 
-    fun signIn(email: String, password: String, callback: (Result<RemoteProfile>) -> Unit) {
-        val firebaseAuth = auth ?: return callback(notConfigured())
-        firebaseAuth.signInWithEmailAndPassword(email.trim(), password)
-            .addOnSuccessListener { result ->
-                val user = result.user
-                if (user == null) {
-                    callback(Result.failure(IllegalStateException("Firebase не вернул аккаунт после входа.")))
-                    return@addOnSuccessListener
-                }
-                fetchProfile(user.uid, user.email.orEmpty(), callback)
-            }
-            .addOnFailureListener { callback(Result.failure(it)) }
-    }
+    fun signIn(email: String, password: String, callback: (Result<RemoteProfile>) -> Unit) =
+        runAsync(callback) {
+            val response = parseObject(
+                request(
+                    "POST",
+                    "/auth/v1/token?grant_type=password",
+                    JSONObject().put("email", email.trim()).put("password", password)
+                )
+            )
+            val uid = saveSession(response)
+            callRpc("ensure_profile", JSONObject())
+            val profile = fetchProfile(uid, email.trim())
+            migratePendingSignupGame(profile)
+        }
 
-    fun sendPasswordReset(email: String, callback: (Result<Unit>) -> Unit) {
-        val firebaseAuth = auth ?: return callback(notConfigured())
-        firebaseAuth.sendPasswordResetEmail(email.trim())
-            .addOnSuccessListener { callback(Result.success(Unit)) }
-            .addOnFailureListener { callback(Result.failure(it)) }
+    fun sendPasswordReset(email: String, callback: (Result<Unit>) -> Unit) = runAsync(callback) {
+        request("POST", "/auth/v1/recover", JSONObject().put("email", email.trim()))
+        Unit
     }
 
     fun signOut() {
-        auth?.signOut()
+        preferences.edit().clear().apply()
     }
 
-    fun fetchCurrentProfile(callback: (Result<RemoteProfile>) -> Unit) {
-        val user = auth?.currentUser
-            ?: return callback(Result.failure(IllegalStateException("Нет активного аккаунта.")))
-        fetchProfile(user.uid, user.email.orEmpty(), callback)
+    fun fetchCurrentProfile(callback: (Result<RemoteProfile>) -> Unit) = runAsync(callback) {
+        val uid = currentUid ?: throw BackendException("Нет активного аккаунта.")
+        val email = preferences.getString("email", "").orEmpty()
+        callRpc("ensure_profile", JSONObject())
+        fetchProfile(uid, email)
     }
 
     fun updateProfile(
         displayName: String,
         avatarPhoneId: String,
         callback: (Result<Unit>) -> Unit
-    ) {
-        callFunction(
-            "updatePublicProfile",
-            mapOf("displayName" to displayName.trim(), "avatarPhoneId" to avatarPhoneId),
-            callback
+    ) = runAsync(callback) {
+        callRpc(
+            "update_public_profile",
+            JSONObject()
+                .put("p_display_name", displayName.trim())
+                .put("p_avatar_phone_id", avatarPhoneId)
         )
+        Unit
     }
 
     fun syncGame(
@@ -180,55 +150,56 @@ class AccountRepository(context: Context) {
         onFailure: (Throwable) -> Unit,
         onSuccess: () -> Unit
     ) {
-        val uid = currentUid ?: return
-        val database = firestore ?: return onFailure(IllegalStateException(configurationError))
-        database.collection("users").document(uid)
-            .update("game", game)
-            .addOnSuccessListener { onSuccess() }
-            .addOnFailureListener(onFailure)
-    }
-
-    fun sendFriendRequest(email: String, callback: (Result<Unit>) -> Unit) {
-        callFunction("sendFriendRequest", mapOf("email" to email.trim()), callback)
-    }
-
-    fun respondToFriendRequest(fromUid: String, accept: Boolean, callback: (Result<Unit>) -> Unit) {
-        callFunction(
-            "respondToFriendRequest",
-            mapOf("fromUid" to fromUid, "accept" to accept),
-            callback
-        )
-    }
-
-    fun loadFriends(callback: (Result<List<FriendSummary>>) -> Unit) {
-        val uid = currentUid ?: return callback(Result.failure(IllegalStateException("Войди в аккаунт, чтобы открыть друзей.")))
-        val database = firestore ?: return callback(notConfigured())
-        database.collection("users").document(uid).collection("friends").get()
-            .addOnSuccessListener { snapshot ->
-                callback(Result.success(snapshot.documents.map { document ->
-                    FriendSummary(
-                        document.id,
-                        document.getString("displayName").orEmpty(),
-                        document.getString("avatarPhoneId").orEmpty()
-                    )
-                }))
+        if (currentUid == null) return
+        runAsync(
+            callback = { result ->
+                result.onSuccess { onSuccess() }.onFailure(onFailure)
             }
-            .addOnFailureListener { callback(Result.failure(it)) }
+        ) {
+            val uid = currentUid ?: throw BackendException("Нет активного аккаунта.")
+            request(
+                "PATCH",
+                "/rest/v1/profiles?id=eq.$uid",
+                JSONObject().put("game", game.toJsonObject()),
+                authenticated = true,
+                prefer = "return=minimal"
+            )
+            Unit
+        }
     }
 
-    fun loadFriendRequests(callback: (Result<List<FriendRequestSummary>>) -> Unit) {
-        val uid = currentUid ?: return callback(Result.failure(IllegalStateException("Войди в аккаунт, чтобы открыть запросы.")))
-        val database = firestore ?: return callback(notConfigured())
-        database.collection("users").document(uid).collection("friendRequests").get()
-            .addOnSuccessListener { snapshot ->
-                callback(Result.success(snapshot.documents.map { document ->
-                    FriendRequestSummary(
-                        document.getString("fromUid").orEmpty().ifBlank { document.id },
-                        document.getString("displayName").orEmpty()
-                    )
-                }))
-            }
-            .addOnFailureListener { callback(Result.failure(it)) }
+    fun sendFriendRequest(email: String, callback: (Result<Unit>) -> Unit) = runAsync(callback) {
+        callRpc("send_friend_request", JSONObject().put("p_email", email.trim()))
+        Unit
+    }
+
+    fun respondToFriendRequest(fromUid: String, accept: Boolean, callback: (Result<Unit>) -> Unit) =
+        runAsync(callback) {
+            callRpc(
+                "respond_to_friend_request",
+                JSONObject().put("p_from_uid", fromUid).put("p_accept", accept)
+            )
+            Unit
+        }
+
+    fun loadFriends(callback: (Result<List<FriendSummary>>) -> Unit) = runAsync(callback) {
+        val rows = parseArray(callRpc("list_friends", JSONObject()))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            FriendSummary(
+                row.optString("uid"),
+                row.optString("display_name"),
+                row.optString("avatar_phone_id")
+            )
+        }
+    }
+
+    fun loadFriendRequests(callback: (Result<List<FriendRequestSummary>>) -> Unit) = runAsync(callback) {
+        val rows = parseArray(callRpc("list_friend_requests", JSONObject()))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            FriendRequestSummary(row.optString("uid"), row.optString("display_name"))
+        }
     }
 
     fun createTradeOffer(
@@ -237,152 +208,294 @@ class AccountRepository(context: Context) {
         requestedPhones: Map<String, Int>,
         requestedCoins: Int,
         callback: (Result<Unit>) -> Unit
-    ) {
-        callFunction(
-            "createTradeOffer",
-            mapOf(
-                "friendUid" to friendUid,
-                "offeredPhones" to offeredPhones,
-                "requestedPhones" to requestedPhones,
-                "requestedCoins" to requestedCoins
-            ),
-            callback
+    ) = runAsync(callback) {
+        callRpc(
+            "create_trade_offer",
+            JSONObject()
+                .put("p_friend_uid", friendUid)
+                .put("p_offered_phones", offeredPhones.toJsonObject())
+                .put("p_requested_phones", requestedPhones.toJsonObject())
+                .put("p_requested_coins", requestedCoins)
         )
+        Unit
     }
 
-    fun loadIncomingTrades(callback: (Result<List<TradeOfferSummary>>) -> Unit) {
-        val uid = currentUid ?: return callback(Result.failure(IllegalStateException("Войди в аккаунт, чтобы открыть обмены.")))
-        val database = firestore ?: return callback(notConfigured())
-        database.collection("trades").whereEqualTo("toUid", uid).get()
-            .addOnSuccessListener { snapshot ->
-                val trades = snapshot.documents.mapNotNull { document ->
-                    if (document.getString("status") != "open") return@mapNotNull null
-                    TradeOfferSummary(
-                        document.id,
-                        document.getString("fromUid").orEmpty(),
-                        document.getString("fromName").orEmpty(),
-                        intMap(document.get("offeredPhones")),
-                        intMap(document.get("requestedPhones")),
-                        document.getLong("requestedCoins")?.toInt() ?: 0
-                    )
-                }
-                callback(Result.success(trades))
-            }
-            .addOnFailureListener { callback(Result.failure(it)) }
-    }
-
-    fun getFriendGame(friendUid: String, callback: (Result<Map<String, Any>>) -> Unit) {
-        val uid = currentUid ?: return callback(Result.failure(IllegalStateException("Войди в аккаунт, чтобы открыть профиль друга.")))
-        val database = firestore ?: return callback(notConfigured())
-        database.collection("users").document(uid).collection("friends").document(friendUid).get()
-            .addOnSuccessListener { friend ->
-                if (!friend.exists()) {
-                    callback(Result.failure(IllegalStateException("Этого игрока нет в списке друзей.")))
-                    return@addOnSuccessListener
-                }
-                database.collection("users").document(friendUid).get()
-                    .addOnSuccessListener { profile ->
-                        if (!profile.exists()) {
-                            callback(Result.failure(IllegalStateException("Профиль друга не найден.")))
-                        } else {
-                            @Suppress("UNCHECKED_CAST")
-                            callback(Result.success(profile.get("game") as? Map<String, Any> ?: emptyMap()))
-                        }
-                    }
-                    .addOnFailureListener { callback(Result.failure(it)) }
-            }
-            .addOnFailureListener { callback(Result.failure(it)) }
-    }
-
-    fun acceptTrade(tradeId: String, callback: (Result<RemoteProfile>) -> Unit) {
-        callFunction("acceptTrade", mapOf("tradeId" to tradeId)) { result ->
-            result.fold(
-                onSuccess = {
-                    val uid = currentUid ?: return@fold callback(
-                        Result.failure(IllegalStateException("Сессия аккаунта завершилась."))
-                    )
-                    val email = auth?.currentUser?.email.orEmpty()
-                    fetchProfile(uid, email, callback)
-                },
-                onFailure = { callback(Result.failure(it)) }
+    fun loadIncomingTrades(callback: (Result<List<TradeOfferSummary>>) -> Unit) = runAsync(callback) {
+        val rows = parseArray(callRpc("list_incoming_trades", JSONObject()))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            TradeOfferSummary(
+                row.optString("id"),
+                row.optString("from_uid"),
+                row.optString("from_name"),
+                row.optJSONObject("offered_phones").toIntMap(),
+                row.optJSONObject("requested_phones").toIntMap(),
+                row.optInt("requested_coins")
             )
         }
     }
 
-    fun closeTrade(tradeId: String, callback: (Result<Unit>) -> Unit) {
-        callFunction("closeTrade", mapOf("tradeId" to tradeId), callback)
+    fun getFriendGame(friendUid: String, callback: (Result<Map<String, Any>>) -> Unit) = runAsync(callback) {
+        parseObject(callRpc("get_friend_game", JSONObject().put("p_friend_uid", friendUid))).toValueMap()
     }
 
-    private fun fetchProfile(
-        uid: String,
-        email: String,
-        callback: (Result<RemoteProfile>) -> Unit
-    ) {
-        val database = firestore ?: return callback(notConfigured())
-        database.collection("users").document(uid).get()
-            .addOnSuccessListener { document ->
-                val account = PlayerAccount(
-                    uid,
-                    document.getString("email").orEmpty().ifBlank { email },
-                    document.getString("displayName").orEmpty().ifBlank { email.substringBefore('@') },
-                    document.getString("avatarPhoneId").orEmpty()
-                )
-                @Suppress("UNCHECKED_CAST")
-                val game = document.get("game") as? Map<String, Any> ?: emptyMap()
-                if (document.exists()) {
-                    callFunction("ensurePrivateAccount", emptyMap()) { indexResult ->
-                        indexResult.fold(
-                            onSuccess = { callback(Result.success(RemoteProfile(account, game))) },
-                            onFailure = { callback(Result.failure(it)) }
-                        )
-                    }
-                } else {
-                    val batch = database.batch()
-                    batch.set(database.collection("users").document(uid), profileDocument(account, emptyMap()))
-                    batch.commit()
-                        .addOnSuccessListener {
-                            callFunction("ensurePrivateAccount", emptyMap()) { indexResult ->
-                                indexResult.fold(
-                                    onSuccess = {
-                                        callback(Result.success(RemoteProfile(account, emptyMap())))
-                                    },
-                                    onFailure = { callback(Result.failure(it)) }
-                                )
-                            }
-                        }
-                        .addOnFailureListener { callback(Result.failure(it)) }
+    fun acceptTrade(tradeId: String, callback: (Result<RemoteProfile>) -> Unit) = runAsync(callback) {
+        callRpc("accept_trade", JSONObject().put("p_trade_id", tradeId))
+        val uid = currentUid ?: throw BackendException("Сессия аккаунта завершилась.")
+        fetchProfile(uid, preferences.getString("email", "").orEmpty())
+    }
+
+    fun closeTrade(tradeId: String, callback: (Result<Unit>) -> Unit) = runAsync(callback) {
+        callRpc("close_trade", JSONObject().put("p_trade_id", tradeId))
+        Unit
+    }
+
+    private fun fetchProfile(uid: String, email: String): RemoteProfile {
+        val rows = parseArray(
+            request(
+                "GET",
+                "/rest/v1/profiles?id=eq.$uid&select=id,display_name,avatar_phone_id,game",
+                authenticated = true
+            )
+        )
+        if (rows.length() == 0) throw BackendException("Профиль Supabase не найден.")
+        val row = rows.getJSONObject(0)
+        val account = PlayerAccount(
+            uid,
+            email,
+            row.optString("display_name").ifBlank { email.substringBefore('@') },
+            row.optString("avatar_phone_id")
+        )
+        val game = row.optJSONObject("game")?.toValueMap() ?: emptyMap()
+        return RemoteProfile(account, game)
+    }
+
+    private fun migratePendingSignupGame(profile: RemoteProfile): RemoteProfile {
+        val pendingEmail = preferences.getString("pending_signup_email", null)
+        val pendingGameJson = preferences.getString("pending_signup_game", null)
+        if (pendingEmail == null || !pendingEmail.equals(profile.account.email, ignoreCase = true)) {
+            return profile
+        }
+        if (profile.game.isNotEmpty() || pendingGameJson.isNullOrBlank()) {
+            clearPendingSignup()
+            return profile
+        }
+
+        val pendingGame = parseObject(pendingGameJson).toValueMap()
+        updateGame(profile.account.uid, pendingGame)
+        clearPendingSignup()
+        return profile.copy(game = pendingGame)
+    }
+
+    private fun clearPendingSignup() {
+        preferences.edit()
+            .remove("pending_signup_email")
+            .remove("pending_signup_game")
+            .apply()
+    }
+
+    private fun updateGame(uid: String, game: Map<String, Any>) {
+        request(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.$uid",
+            JSONObject().put("game", game.toJsonObject()),
+            authenticated = true,
+            prefer = "return=minimal"
+        )
+    }
+
+    private fun callRpc(name: String, body: JSONObject): String =
+        request("POST", "/rest/v1/rpc/$name", body, authenticated = true)
+
+    private fun saveSession(response: JSONObject): String {
+        val user = response.optJSONObject("user")
+            ?: throw BackendException("Supabase не вернул данные пользователя.")
+        val accessToken = response.optString("access_token")
+        val refreshToken = response.optString("refresh_token")
+        val uid = user.optString("id")
+        if (accessToken.isBlank() || refreshToken.isBlank() || uid.isBlank()) {
+            throw BackendException("Supabase не вернул полноценную сессию.")
+        }
+        val expiresIn = response.optLong("expires_in", 3600L)
+        preferences.edit()
+            .putString("access_token", accessToken)
+            .putString("refresh_token", refreshToken)
+            .putString("uid", uid)
+            .putString("email", user.optString("email"))
+            .putLong("expires_at", System.currentTimeMillis() + expiresIn * 1000L)
+            .apply()
+        return uid
+    }
+
+    @Synchronized
+    private fun validAccessToken(): String {
+        val accessToken = preferences.getString("access_token", null)
+        val expiresAt = preferences.getLong("expires_at", 0L)
+        if (!accessToken.isNullOrBlank() && expiresAt > System.currentTimeMillis() + 30_000L) {
+            return accessToken
+        }
+        val refreshToken = preferences.getString("refresh_token", null)
+            ?.takeIf(String::isNotBlank)
+            ?: throw BackendException("Сессия истекла. Войди в аккаунт снова.")
+        val refreshed = parseObject(
+            performRequest(
+                "POST",
+                "/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", refreshToken),
+                null,
+                null
+            )
+        )
+        return saveSession(refreshed).let {
+            preferences.getString("access_token", null)
+                ?: throw BackendException("Supabase не обновил сессию.")
+        }
+    }
+
+    private fun request(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        authenticated: Boolean = false,
+        prefer: String? = null
+    ): String {
+        val token = if (authenticated) validAccessToken() else null
+        return performRequest(method, path, body, token, prefer)
+    }
+
+    private fun performRequest(
+        method: String,
+        path: String,
+        body: JSONObject?,
+        bearerToken: String?,
+        prefer: String?
+    ): String {
+        val setupError = configurationError
+        if (setupError != null) throw BackendException(setupError)
+        val connection = URL("$projectUrl$path").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("apikey", anonKey)
+            connection.setRequestProperty("Accept", "application/json")
+            bearerToken?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            prefer?.let { connection.setRequestProperty("Prefer", it) }
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { output ->
+                    output.write(body.toString().toByteArray(StandardCharsets.UTF_8))
                 }
             }
-            .addOnFailureListener { callback(Result.failure(it)) }
+            val statusCode = connection.responseCode
+            val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (statusCode !in 200..299) throw BackendException(errorMessage(response, statusCode))
+            return response
+        } finally {
+            connection.disconnect()
+        }
     }
 
-    private fun profileDocument(account: PlayerAccount, game: Map<String, Any>) = mapOf(
-        "displayName" to account.displayName,
-        "avatarPhoneId" to account.avatarPhoneId,
-        "game" to game
-    )
+    private fun errorMessage(response: String, statusCode: Int): String {
+        if (response.isBlank()) return "Ошибка Supabase ($statusCode)."
+        return try {
+            val error = JSONObject(response)
+            listOf("msg", "message", "error_description", "error")
+                .firstNotNullOfOrNull { key ->
+                    error.optString(key).takeIf(String::isNotBlank)
+                }
+                ?: "Ошибка Supabase ($statusCode)."
+        } catch (_: JSONException) {
+            response.take(300)
+        }
+    }
 
-    private fun intMap(value: Any?): Map<String, Int> {
-        val map = value as? Map<*, *> ?: return emptyMap()
-        return map.mapNotNull { (key, count) ->
-            val name = key as? String ?: return@mapNotNull null
-            val amount = (count as? Number)?.toInt() ?: return@mapNotNull null
-            name to amount
+    private fun parseObject(value: String): JSONObject = try {
+        JSONObject(value)
+    } catch (error: JSONException) {
+        throw BackendException("Некорректный ответ Supabase: ${error.localizedMessage}")
+    }
+
+    private fun parseArray(value: String): JSONArray = try {
+        JSONArray(value)
+    } catch (error: JSONException) {
+        throw BackendException("Некорректный ответ Supabase: ${error.localizedMessage}")
+    }
+
+    private fun <T> runAsync(callback: (Result<T>) -> Unit, operation: () -> T) {
+        ioExecutor.execute {
+            val result = try {
+                Result.success(operation())
+            } catch (error: IOException) {
+                Result.failure(error)
+            } catch (error: JSONException) {
+                Result.failure(error)
+            } catch (error: IllegalArgumentException) {
+                Result.failure(error)
+            } catch (error: IllegalStateException) {
+                Result.failure(error)
+            }
+            mainHandler.post { callback(result) }
+        }
+    }
+
+    private fun JSONObject?.toIntMap(): Map<String, Int> {
+        if (this == null) return emptyMap()
+        return keys().asSequence().mapNotNull { key ->
+            val value = opt(key)
+            if (value is Number) key to value.toInt() else null
         }.toMap()
     }
 
-    private fun callFunction(
-        name: String,
-        data: Map<String, Any>,
-        callback: (Result<Unit>) -> Unit
-    ) {
-        val callable = functions ?: return callback(notConfigured())
-        callable.getHttpsCallable(name).call(data)
-            .addOnSuccessListener { callback(Result.success(Unit)) }
-            .addOnFailureListener { callback(Result.failure(it)) }
+    private fun Map<String, Any>.toJsonObject(): JSONObject = JSONObject().apply {
+        forEach { (key, value) -> put(key, value.toJsonValue()) }
     }
 
-    private fun notConfigured(): Result<Nothing> = Result.failure(
-        IllegalStateException(configurationError ?: "Firebase недоступен.")
-    )
+    private fun Map<String, Int>.toJsonObject(): JSONObject = JSONObject().apply {
+        forEach { (key, value) -> put(key, value) }
+    }
+
+    private fun Any?.toJsonValue(): Any = when (this) {
+        null -> JSONObject.NULL
+        is Map<*, *> -> JSONObject().apply {
+            this@toJsonValue.forEach { (key, value) ->
+                if (key is String) put(key, value.toJsonValue())
+            }
+        }
+        is Iterable<*> -> JSONArray().apply {
+            this@toJsonValue.forEach { put(it.toJsonValue()) }
+        }
+        is Array<*> -> JSONArray().apply {
+            this@toJsonValue.forEach { put(it.toJsonValue()) }
+        }
+        else -> this
+    }
+
+    private fun JSONObject.toValueMap(): Map<String, Any> = buildMap {
+        val iterator = keys()
+        while (iterator.hasNext()) {
+            val key = iterator.next()
+            val value = opt(key)
+            if (value != null && value != JSONObject.NULL) put(key, value.toKotlinValue())
+        }
+    }
+
+    private fun Any.toKotlinValue(): Any = when (this) {
+        is JSONObject -> toValueMap()
+        is JSONArray -> (0 until length()).mapNotNull { index ->
+            opt(index)?.takeUnless { it == JSONObject.NULL }?.toKotlinValue()
+        }
+        is Number -> if (toDouble() % 1.0 == 0.0) toLong().let { value ->
+            if (value >= Int.MIN_VALUE.toLong() && value <= Int.MAX_VALUE.toLong()) {
+                value.toInt()
+            } else {
+                value
+            }
+        } else toDouble()
+        else -> this
+    }
+
+    private class BackendException(message: String) : IOException(message)
 }

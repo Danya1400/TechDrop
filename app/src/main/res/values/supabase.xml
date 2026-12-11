@@ -1,0 +1,4 @@
+<resources>
+    <string name="supabase_url" translatable="false">https://pvvzkjjpzvkiesjynvxq.supabase.co</string>
+    <string name="supabase_anon_key" translatable="false">sb_publishable_RVhzYp5JBp3rEwRrZ-W5qA_VIAL318u</string>
+</resources>
