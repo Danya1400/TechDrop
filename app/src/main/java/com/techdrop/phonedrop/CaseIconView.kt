@@ -35,6 +35,7 @@ class CaseIconView(
         paint.shader = LinearGradient(
             12f, 10f, 86f, 90f,
             intArrayOf(Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)), Color.rgb(32, 29, 39)),
+            null,
             Shader.TileMode.CLAMP
         )
         canvas.drawCircle(50f, 50f, 47f, paint)
@@ -51,6 +52,7 @@ class CaseIconView(
         paint.shader = LinearGradient(
             16f, 38f, 84f, 78f,
             intArrayOf(accentColor, darken(accentColor)),
+            null,
             Shader.TileMode.CLAMP
         )
         path.reset()
@@ -64,6 +66,7 @@ class CaseIconView(
         paint.shader = LinearGradient(
             50f, 36f, 84f, 80f,
             intArrayOf(darken(accentColor), Color.rgb(35, 32, 43)),
+            null,
             Shader.TileMode.CLAMP
         )
         path.reset()
@@ -77,6 +80,7 @@ class CaseIconView(
         paint.shader = LinearGradient(
             18f, 22f, 82f, 50f,
             intArrayOf(Color.rgb(245, 241, 255), accentColor),
+            null,
             Shader.TileMode.CLAMP
         )
         path.reset()
