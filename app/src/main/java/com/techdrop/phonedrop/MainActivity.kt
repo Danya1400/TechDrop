@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -59,6 +61,11 @@ class MainActivity : Activity() {
     private val accentColor = Color.rgb(160, 96, 254)
     private val greenColor = Color.rgb(171, 255, 67)
     private val prefs by lazy { getSharedPreferences("phone_drop", MODE_PRIVATE) }
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val farmCooldownMs = 30 * 60 * 1000L
+    private val dailyBonusCooldownMs = 24 * 60 * 60 * 1000L
+    private val farmReward = 500
+    private val dailyBonusReward = 500
 
     private val legacyCases = listOf(
         Case(
@@ -232,7 +239,107 @@ class MainActivity : Activity() {
             Phone("oppofindn5", "OPPO Find N5", "Легендарный", 3000, 0),
             Phone("vivoxfold3pro", "vivo X Fold3 Pro", "Легендарный", 2350, 0),
             Phone("huaweipocket2", "Huawei Pocket 2", "Редкий", 900, 0),
-            Phone("zfoldspecial", "Samsung Galaxy Z Fold Special Edition", "Легендарный", 2800, 0)
+            Phone("zfoldspecial", "Samsung Galaxy Z Fold Special Edition", "Легендарный", 2800, 0),
+            Phone("galaxya04e", "Samsung Galaxy A04e", "Обычный", 30, 0),
+            Phone("redmi12c", "Redmi 12C", "Обычный", 35, 0),
+            Phone("pococ40", "POCO C40", "Обычный", 38, 0),
+            Phone("motoe13", "Moto E13", "Обычный", 34, 0),
+            Phone("nokiac32", "Nokia C32", "Обычный", 40, 0),
+            Phone("tecnospark20c", "TECNO Spark 20C", "Обычный", 42, 0),
+            Phone("infinixsmart8", "Infinix Smart 8", "Обычный", 38, 0),
+            Phone("honorx5plus", "HONOR X5 Plus", "Обычный", 44, 0),
+            Phone("realmec51", "realme C51", "Обычный", 39, 0),
+            Phone("redmia2plus", "Redmi A2+", "Обычный", 35, 0),
+            Phone("galaxya145g", "Samsung Galaxy A14 5G", "Обычный", 60, 0),
+            Phone("redminote12", "Redmi Note 12", "Обычный", 72, 0),
+            Phone("pocom5", "POCO M5", "Обычный", 64, 0),
+            Phone("motog32", "Moto G32", "Обычный", 58, 0),
+            Phone("vivoy17s", "vivo Y17s", "Обычный", 62, 0),
+            Phone("infinixhot40pro", "Infinix HOT 40 Pro", "Обычный", 88, 0),
+            Phone("tecnopova6neo", "TECNO POVA 6 Neo", "Обычный", 110, 0),
+            Phone("realmec67", "realme C67", "Обычный", 115, 0),
+            Phone("honorx8b", "HONOR X8b", "Редкий", 140, 0),
+            Phone("galaxym34", "Samsung Galaxy M34", "Редкий", 160, 0),
+            Phone("redminote135g", "Redmi Note 13 5G", "Редкий", 170, 0),
+            Phone("pocox5pro", "POCO X5 Pro", "Редкий", 190, 0),
+            Phone("galaxya34", "Samsung Galaxy A34", "Редкий", 175, 0),
+            Phone("nordce3lite", "OnePlus Nord CE3 Lite", "Редкий", 155, 0),
+            Phone("motorolaedge40neo", "Motorola Edge 40 Neo", "Редкий", 220, 0),
+            Phone("galaxya54", "Samsung Galaxy A54", "Редкий", 250, 0),
+            Phone("redminote12proplus", "Redmi Note 12 Pro+ 5G", "Эпический", 300, 0),
+            Phone("pocof5", "POCO F5", "Эпический", 290, 0),
+            Phone("realme11proplus", "realme 11 Pro+", "Эпический", 320, 0),
+            Phone("honor90", "HONOR 90", "Эпический", 350, 0),
+            Phone("pocof5pro", "POCO F5 Pro", "Эпический", 420, 0),
+            Phone("oneplusnord3", "OnePlus Nord 3", "Редкий", 390, 0),
+            Phone("motorolaedge40pro", "Motorola Edge 40 Pro", "Эпический", 480, 0),
+            Phone("redmik60", "Redmi K60", "Эпический", 450, 0),
+            Phone("sonyxperia10vi", "Sony Xperia 10 VI", "Редкий", 320, 0),
+            Phone("pixel6", "Google Pixel 6", "Редкий", 220, 0),
+            Phone("pixel6pro", "Google Pixel 6 Pro", "Редкий", 320, 0),
+            Phone("pixel7pro", "Google Pixel 7 Pro", "Эпический", 450, 0),
+            Phone("pixel8pro", "Google Pixel 8 Pro", "Эпический", 650, 0),
+            Phone("pixel9proxl", "Google Pixel 9 Pro XL", "Легендарный", 900, 0),
+            Phone("iphone12mini", "iPhone 12 mini", "Редкий", 250, 0),
+            Phone("iphone13mini", "iPhone 13 mini", "Редкий", 350, 0),
+            Phone("iphone14promax", "iPhone 14 Pro Max", "Эпический", 700, 0),
+            Phone("iphone15promax", "iPhone 15 Pro Max", "Легендарный", 1300, 0),
+            Phone("iphone16e", "iPhone 16e", "Эпический", 800, 0),
+            Phone("galaxys20", "Samsung Galaxy S20", "Редкий", 450, 0),
+            Phone("galaxys20fe", "Samsung Galaxy S20 FE", "Редкий", 400, 0),
+            Phone("galaxys21", "Samsung Galaxy S21", "Редкий", 520, 0),
+            Phone("galaxys23ultra", "Samsung Galaxy S23 Ultra", "Эпический", 1200, 0),
+            Phone("galaxys24plus", "Samsung Galaxy S24+", "Эпический", 1400, 0),
+            Phone("zflip3", "Samsung Galaxy Z Flip3", "Редкий", 500, 0),
+            Phone("zfold3", "Samsung Galaxy Z Fold3", "Эпический", 950, 0),
+            Phone("razr2022", "Motorola Razr 2022", "Редкий", 550, 0),
+            Phone("huaweip50pocket", "Huawei P50 Pocket", "Эпический", 850, 0),
+            Phone("oppofindn2flip", "OPPO Find N2 Flip", "Эпический", 780, 0),
+            Phone("xiaomi12tpro", "Xiaomi 12T Pro", "Эпический", 650, 0),
+            Phone("xiaomi13t", "Xiaomi 13T", "Эпический", 720, 0),
+            Phone("xiaomi13tpro", "Xiaomi 13T Pro", "Эпический", 950, 0),
+            Phone("xiaomi13pro", "Xiaomi 13 Pro", "Эпический", 1100, 0),
+            Phone("xiaomi14ultra", "Xiaomi 14 Ultra", "Легендарный", 1800, 0),
+            Phone("nothingphone1", "Nothing Phone (1)", "Редкий", 380, 0),
+            Phone("nothingphone2", "Nothing Phone (2)", "Эпический", 600, 0),
+            Phone("nothingphone2aplus", "Nothing Phone (2a) Plus", "Редкий", 430, 0),
+            Phone("nothingphone3", "Nothing Phone (3)", "Легендарный", 1300, 0),
+            Phone("sonyxperia1vi", "Sony Xperia 1 VI", "Легендарный", 1600, 0),
+            Phone("zfold2", "Samsung Galaxy Z Fold2", "Эпический", 1000, 0),
+            Phone("huaweimatex5", "Huawei Mate X5", "Легендарный", 2200, 0),
+            Phone("vivoxfold2", "vivo X Fold2", "Эпический", 1500, 0),
+            Phone("oppofindn3", "OPPO Find N3", "Легендарный", 2100, 0),
+            Phone("honormagicv2", "HONOR Magic V2", "Легендарный", 2400, 0),
+            Phone("oneplus13r", "OnePlus 13R", "Эпический", 1350, 0),
+            Phone("vivox100pro", "vivo X100 Pro", "Легендарный", 1900, 0),
+            Phone("oppofindx8pro", "OPPO Find X8 Pro", "Легендарный", 2300, 0),
+            Phone("xiaomi15ultra", "Xiaomi 15 Ultra", "Легендарный", 3200, 0),
+            Phone("honormagic6pro", "HONOR Magic6 Pro", "Легендарный", 2100, 0),
+            Phone("iphone13pro", "iPhone 13 Pro", "Эпический", 900, 0),
+            Phone("galaxys25plus", "Samsung Galaxy S25+", "Легендарный", 2500, 0),
+            Phone("huaweimate60pro", "Huawei Mate 60 Pro", "Легендарный", 2200, 0),
+            Phone("xiaomi14civi", "Xiaomi 14 Civi", "Эпический", 1500, 0),
+            Phone("oneplus11", "OnePlus 11", "Эпический", 1800, 0),
+            Phone("zflip7fe", "Samsung Galaxy Z Flip7 FE", "Эпический", 1800, 0),
+            Phone("oppofindn3flip", "OPPO Find N3 Flip", "Эпический", 1600, 0),
+            Phone("tecnophantomvflip", "TECNO Phantom V Flip", "Эпический", 1200, 0),
+            Phone("infinixzeroflip", "Infinix Zero Flip", "Эпический", 1300, 0),
+            Phone("razr40ultra", "Motorola Razr 40 Ultra", "Эпический", 1500, 0),
+            Phone("iphone16plus", "iPhone 16 Plus", "Легендарный", 2600, 0),
+            Phone("xiaomi15pro", "Xiaomi 15 Pro", "Легендарный", 2900, 0),
+            Phone("huaweimate70pro", "Huawei Mate 70 Pro", "Легендарный", 3200, 0),
+            Phone("vivox200pro", "vivo X200 Pro", "Легендарный", 3400, 0),
+            Phone("oppofindx8ultra", "OPPO Find X8 Ultra", "Легендарный", 3800, 0),
+            Phone("galaxyw25", "Samsung Galaxy W25", "Легендарный", 4000, 0),
+            Phone("huaweipurax", "Huawei Pura X", "Легендарный", 4200, 0),
+            Phone("honormagicv4", "HONOR Magic V4", "Легендарный", 4600, 0),
+            Phone("xiaomimixfold3", "Xiaomi MIX Fold 3", "Легендарный", 5000, 0),
+            Phone("vivoxfoldplus", "vivo X Fold+", "Легендарный", 3900, 0),
+            Phone("galaxyw26", "Samsung Galaxy W26", "Легендарный", 5000, 0),
+            Phone("xiaomi17promax", "Xiaomi 17 Pro Max", "Легендарный", 6500, 0),
+            Phone("honormagicv6", "HONOR Magic V6", "Легендарный", 6000, 0),
+            Phone("huaweimatex7", "Huawei Mate X7", "Легендарный", 7000, 0),
+            Phone("pixel10a", "Google Pixel 10a", "Эпический", 4500, 0)
         )
         val catalogById = (legacyCases.flatMap { it.phones } + additionalPhones)
             .associateBy { it.id }
@@ -247,29 +354,29 @@ class MainActivity : Activity() {
 
     private val cases by lazy {
         val phoneById = phoneCatalog.associateBy { it.id }
-        val regularOdds = listOf(62, 22, 10, 4, 2)
-        val premiumOdds = listOf(68, 18, 9, 3, 2)
+        val regularOdds = listOf(55, 20, 10, 5, 3, 2, 2, 1, 1, 1)
+        val premiumOdds = listOf(59, 18, 8, 5, 3, 2, 2, 1, 1, 1)
         listOf(
-            makeCase(phoneById, "pocket", "На сдачу", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia4", "redmi13base", "redmi15base", "pococ85", "honorx6c"), regularOdds),
-            makeCase(phoneById, "red-tag", "Красная цена", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("pocom7", "infinixhot60i", "motog45", "tecnospark40", "galaxya25"), regularOdds),
-            makeCase(phoneById, "student", "Первый дроп", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("nokiag50", "galaxya24", "galaxya35", "realme12", "motog75"), regularOdds),
-            makeCase(phoneById, "battery", "Полный заряд", 0xFF75D36B.toInt(), 220, "Доступные модели и популярные смартфоны.", listOf("nordn30", "pocox6", "redminote13pro", "redminote14pro", "nothing3a"), regularOdds),
-            makeCase(phoneById, "colors", "Яркий экран", 0xFFD77BE8.toInt(), 300, "Смартфоны среднего класса с яркими экранами.", listOf("pixel7a", "s23fe", "oneplus12r", "s24fe", "iphone14base"), regularOdds),
-            makeCase(phoneById, "first-photo", "Фотоохота", 0xFFFFA05E.toInt(), 400, "Камерофоны и модели для красивых кадров.", listOf("honor200pro", "xiaomi14tpro", "xiaomi15t", "iphone15plus", "pixel10"), regularOdds),
-            makeCase(phoneById, "turbo", "Турбо", 0xFFFFD34D.toInt(), 320, "Шустрые телефоны для игр и приложений.", listOf("pococ75", "nordce4lite", "nord4", "pocox7pro", "s21fe"), regularOdds),
-            makeCase(phoneById, "pixel", "Пиксельный дроп", 0xFF7FAAFF.toInt(), 390, "Линейка Pixel с фирменными камерами.", listOf("pixel6a", "pixel8", "pixel7", "pixel8a", "pixel9a"), regularOdds),
-            makeCase(phoneById, "apple", "Яблочный дроп", 0xFF8DD17E.toInt(), 480, "Поколения iPhone — от классики до новинок.", listOf("iphone12", "iphone11", "iphone13", "iphone15", "iphone16"), regularOdds),
-            makeCase(phoneById, "night", "Ночной рейд", 0xFF7B78EA.toInt(), 600, "Флагманы с яркими экранами и камерами.", listOf("s21fe", "galaxya36", "galaxya55", "s22", "s24"), regularOdds),
-            makeCase(phoneById, "fold", "Складной риск", 0xFF5CCABD.toInt(), 750, "Раскладушки и складные смартфоны разных брендов.", listOf("zflip4", "razr40", "zflip5", "nubiaflip2", "xiaomimixflip"), regularOdds),
-            makeCase(phoneById, "portrait", "Портрет", 0xFFFFB85E.toInt(), 900, "Камерофоны с эффектным дизайном.", listOf("honor200", "pixel8a", "iphone14plus", "xiaomi14", "xiaomi15"), regularOdds),
-            makeCase(phoneById, "neon", "Неоновый дроп", 0xFFB36BF1.toInt(), 1100, "Необычные корпуса и мощные смартфоны.", listOf("redminote17", "motoedge50neo", "nothing2a", "pocox7pro", "vivoX200ultra"), regularOdds),
-            makeCase(phoneById, "titanium", "Титан", 0xFF78C8D6.toInt(), 1400, "Складные флагманы с разными форм-факторами.", listOf("googlepixelfold", "razr50ultra", "razr60ultra", "fold4", "xiaomimixflip2"), premiumOdds),
-            makeCase(phoneById, "gold", "Золотой запас", 0xFFFFD05B.toInt(), 1700, "Складные смартфоны и редкие модели.", listOf("huaweipocket2", "fold5", "pixel9profold", "zfoldspecial", "huaweimatex6"), premiumOdds),
-            makeCase(phoneById, "shield", "Стальной кейс", 0xFF9BAAC1.toInt(), 2000, "Надёжные модели и редкие флагманы.", listOf("nordce5", "galaxya55", "pixel9", "fold6", "pixel10proxl"), premiumOdds),
-            makeCase(phoneById, "orbit", "Орбита", 0xFF8173F3.toInt(), 2400, "Складные технологии с разными конструкциями.", listOf("oneplusopen", "honormagicv3", "vivoxfold3pro", "oppofindn5", "honormagicv5"), premiumOdds),
-            makeCase(phoneById, "lion", "Большой куш", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("galaxya55", "pixel8a", "fold6", "s24ultra", "pixel10proxl"), premiumOdds),
-            makeCase(phoneById, "black-hole", "Чёрная дыра", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("nordce5", "iphone14plus", "s24ultra", "pixel10fold", "fold7"), premiumOdds),
-            makeCase(phoneById, "techdrop-legend", "Джекпот", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("galaxya55", "pixel9a", "s25ultra", "pixel10proxl", "iphone17pro"), premiumOdds)
+            makeCase(phoneById, "pocket", "На сдачу", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia4", "redmi13base", "redmi15base", "pococ85", "honorx6c", "galaxya04e", "redmi12c", "pococ40", "motoe13", "nokiac32"), regularOdds),
+            makeCase(phoneById, "red-tag", "Красная цена", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("pocom7", "infinixhot60i", "motog45", "tecnospark40", "galaxya25", "tecnospark20c", "infinixsmart8", "honorx5plus", "realmec51", "redmia2plus"), regularOdds),
+            makeCase(phoneById, "student", "Первый дроп", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("nokiag50", "galaxya24", "galaxya35", "realme12", "motog75", "galaxya145g", "redminote12", "pocom5", "motog32", "vivoy17s"), regularOdds),
+            makeCase(phoneById, "battery", "Полный заряд", 0xFF75D36B.toInt(), 220, "Доступные модели и популярные смартфоны.", listOf("nordn30", "pocox6", "redminote13pro", "redminote14pro", "nothing3a", "infinixhot40pro", "tecnopova6neo", "realmec67", "honorx8b", "galaxym34"), regularOdds),
+            makeCase(phoneById, "colors", "Яркий экран", 0xFFD77BE8.toInt(), 300, "Смартфоны среднего класса с яркими экранами.", listOf("pixel7a", "s23fe", "oneplus12r", "s24fe", "iphone14base", "redminote135g", "pocox5pro", "galaxya34", "nordce3lite", "motorolaedge40neo"), regularOdds),
+            makeCase(phoneById, "first-photo", "Фотоохота", 0xFFFFA05E.toInt(), 400, "Камерофоны и модели для красивых кадров.", listOf("honor200pro", "xiaomi14tpro", "xiaomi15t", "iphone15plus", "pixel10", "galaxya54", "redminote12proplus", "pocof5", "realme11proplus", "honor90"), regularOdds),
+            makeCase(phoneById, "turbo", "Турбо", 0xFFFFD34D.toInt(), 320, "Шустрые телефоны для игр и приложений.", listOf("pococ75", "nordce4lite", "nord4", "pocox7pro", "s21fe", "pocof5pro", "oneplusnord3", "motorolaedge40pro", "redmik60", "sonyxperia10vi"), regularOdds),
+            makeCase(phoneById, "pixel", "Пиксельный дроп", 0xFF7FAAFF.toInt(), 390, "Линейка Pixel с фирменными камерами.", listOf("pixel6a", "pixel8", "pixel7", "pixel8a", "pixel9a", "pixel6", "pixel6pro", "pixel7pro", "pixel8pro", "pixel9proxl"), regularOdds),
+            makeCase(phoneById, "apple", "Яблочный дроп", 0xFF8DD17E.toInt(), 480, "Поколения iPhone — от классики до новинок.", listOf("iphone12", "iphone11", "iphone13", "iphone15", "iphone16", "iphone12mini", "iphone13mini", "iphone14promax", "iphone15promax", "iphone16e"), regularOdds),
+            makeCase(phoneById, "night", "Ночной рейд", 0xFF7B78EA.toInt(), 600, "Флагманы с яркими экранами и камерами.", listOf("s21fe", "galaxya36", "galaxya55", "s22", "s24", "galaxys20", "galaxys20fe", "galaxys21", "galaxys23ultra", "galaxys24plus"), regularOdds),
+            makeCase(phoneById, "fold", "Складной риск", 0xFF5CCABD.toInt(), 750, "Раскладушки и складные смартфоны разных брендов.", listOf("zflip4", "razr40", "zflip5", "nubiaflip2", "xiaomimixflip", "zflip3", "zfold3", "razr2022", "huaweip50pocket", "oppofindn2flip"), regularOdds),
+            makeCase(phoneById, "portrait", "Портрет", 0xFFFFB85E.toInt(), 900, "Камерофоны с эффектным дизайном.", listOf("honor200", "pixel8a", "iphone14plus", "xiaomi14", "xiaomi15", "xiaomi12tpro", "xiaomi13t", "xiaomi13tpro", "xiaomi13pro", "xiaomi14ultra"), regularOdds),
+            makeCase(phoneById, "neon", "Неоновый дроп", 0xFFB36BF1.toInt(), 1100, "Необычные корпуса и мощные смартфоны.", listOf("redminote17", "motoedge50neo", "nothing2a", "pocox7pro", "vivoX200ultra", "nothingphone1", "nothingphone2", "nothingphone2aplus", "nothingphone3", "sonyxperia1vi"), regularOdds),
+            makeCase(phoneById, "titanium", "Титан", 0xFF78C8D6.toInt(), 1400, "Складные флагманы с разными форм-факторами.", listOf("googlepixelfold", "razr50ultra", "razr60ultra", "fold4", "xiaomimixflip2", "zfold2", "huaweimatex5", "vivoxfold2", "oppofindn3", "honormagicv2"), premiumOdds),
+            makeCase(phoneById, "gold", "Золотой запас", 0xFFFFD05B.toInt(), 1700, "Складные смартфоны и редкие модели.", listOf("huaweipocket2", "fold5", "pixel9profold", "zfoldspecial", "huaweimatex6", "oneplus13r", "vivox100pro", "oppofindx8pro", "xiaomi15ultra", "honormagic6pro"), premiumOdds),
+            makeCase(phoneById, "shield", "Стальной кейс", 0xFF9BAAC1.toInt(), 2000, "Надёжные модели и редкие флагманы.", listOf("nordce5", "galaxya55", "pixel9", "fold6", "pixel10proxl", "iphone13pro", "galaxys25plus", "huaweimate60pro", "xiaomi14civi", "oneplus11"), premiumOdds),
+            makeCase(phoneById, "orbit", "Орбита", 0xFF8173F3.toInt(), 2400, "Складные технологии с разными конструкциями.", listOf("oneplusopen", "honormagicv3", "vivoxfold3pro", "oppofindn5", "honormagicv5", "zflip7fe", "oppofindn3flip", "tecnophantomvflip", "infinixzeroflip", "razr40ultra"), premiumOdds),
+            makeCase(phoneById, "lion", "Большой куш", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("galaxya55", "pixel8a", "fold6", "s24ultra", "pixel10proxl", "iphone16plus", "xiaomi15pro", "huaweimate70pro", "vivox200pro", "oppofindx8ultra"), premiumOdds),
+            makeCase(phoneById, "black-hole", "Чёрная дыра", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("nordce5", "iphone14plus", "s24ultra", "pixel10fold", "fold7", "galaxyw25", "huaweipurax", "honormagicv4", "xiaomimixfold3", "vivoxfoldplus"), premiumOdds),
+            makeCase(phoneById, "techdrop-legend", "Джекпот", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("galaxya55", "pixel9a", "s25ultra", "pixel10proxl", "iphone17pro", "galaxyw26", "xiaomi17promax", "honormagicv6", "huaweimatex7", "pixel10a"), premiumOdds)
         )
     }
 
@@ -311,6 +418,9 @@ class MainActivity : Activity() {
     private var caseRevealRunning = false
     private val contractSelection = mutableMapOf<String, Int>()
     private var xp = 0
+    private var lastFarmClaimAt = 0L
+    private var lastDailyBonusClaimAt = 0L
+    private var profileRefreshTask: Runnable? = null
     private val allPhones by lazy { phoneCatalog }
     private val ranks = listOf(
         "Бронза" to 0,
@@ -333,9 +443,16 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onDestroy() {
+        profileRefreshTask?.let(uiHandler::removeCallbacks)
+        super.onDestroy()
+    }
+
     private fun loadGame() {
         balance = prefs.getInt("balance", 1500)
         xp = prefs.getInt("xp", 0)
+        lastFarmClaimAt = prefs.getLong("lastFarmClaimAt", 0L)
+        lastDailyBonusClaimAt = prefs.getLong("lastDailyBonusClaimAt", 0L)
         val savedInventory = prefs.getString("inventory", "{}") ?: "{}"
         val json = JSONObject(savedInventory)
         val phoneById = allPhones.associateBy { it.id }
@@ -387,6 +504,8 @@ class MainActivity : Activity() {
         prefs.edit()
             .putInt("balance", balance)
             .putInt("xp", xp)
+            .putLong("lastFarmClaimAt", lastFarmClaimAt)
+            .putLong("lastDailyBonusClaimAt", lastDailyBonusClaimAt)
             .putString("inventory", json.toString())
             .putString("discoveredPhones", discoveries.toString())
             .putString("pendingCaseDrops", drops.toString())
@@ -399,6 +518,8 @@ class MainActivity : Activity() {
     }
 
     private fun render(resetScroll: Boolean = false) {
+        profileRefreshTask?.let(uiHandler::removeCallbacks)
+        profileRefreshTask = null
         val previousScrollY = if (resetScroll) 0 else scrollContainer?.scrollY ?: 0
         val scroll = ScrollView(this).apply {
             background = GradientDrawable(
@@ -416,8 +537,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         scroll.post { scroll.scrollTo(0, previousScrollY) }
 
-        addText("TechDrop", 28, Color.WHITE, bold = true, bottom = 4)
-        addText("Открывай кейсы. Собирай свою коллекцию.", 14, mutedColor, bottom = 16)
+        addAppHeader()
         addBalanceCard()
         addNavigation()
         if (hasUnresolvedDrops()) addPendingBatchBanner()
@@ -428,6 +548,43 @@ class MainActivity : Activity() {
             "collection" -> addCollectionScreen()
             else -> addCasesScreen()
         }
+    }
+
+    private fun addAppHeader() {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = gradient(
+                intArrayOf(Color.rgb(54, 42, 71), Color.rgb(32, 29, 38)),
+                20
+            )
+        }
+        val logo = TextView(this).apply {
+            text = "TD"
+            textSize = 17f
+            setTextColor(Color.rgb(25, 28, 22))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = gradient(intArrayOf(greenColor, Color.rgb(126, 223, 58)), 15)
+        }
+        header.addView(logo, LinearLayout.LayoutParams(dp(50), dp(50)).apply {
+            marginEnd = dp(12)
+        })
+        val brand = vertical()
+        brand.addView(text("TECHDROP", 21, Color.WHITE, bold = true, bottom = 2))
+        brand.addView(text("СОБИРАЙ. ОТКРЫВАЙ. ПОБЕЖДАЙ.", 9, mutedColor, bold = true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val badge = TextView(this).apply {
+            text = "PHONE\nDROP"
+            textSize = 9f
+            setTextColor(Color.rgb(218, 198, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(46, 39, 57), 11)
+        }
+        header.addView(badge, LinearLayout.LayoutParams(dp(60), dp(42)))
+        content.addView(header, marginBottom(12))
     }
 
     private fun addNavigation() {
@@ -1517,11 +1674,135 @@ class MainActivity : Activity() {
         }
         content.addView(rankCard, marginBottom(12))
 
+        addFarmingCard()
+
         val totalValue = ownedPhones().sumOf { (phone, count) -> phone.price * count }
-        val stats = panel()
-        stats.addView(text("Стоимость коллекции", 13, mutedColor, bottom = 4))
-        stats.addView(text("${format(totalValue)} 🪙", 20, Color.WHITE, bold = true))
+        val stats = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(38, 42, 34), cardColor), 18)
+        }
+        stats.addView(text("СТОИМОСТЬ КОЛЛЕКЦИИ", 11, mutedColor, bold = true, bottom = 6))
+        stats.addView(text("${format(totalValue)} 🪙", 22, Color.WHITE, bold = true))
         content.addView(stats)
+    }
+
+    private fun addFarmingCard() {
+        val card = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(40, 48, 36), Color.rgb(31, 29, 34)), 20)
+        }
+        card.addView(text("МОНЕТЫ И НАГРАДЫ", 11, greenColor, bold = true, bottom = 4))
+        card.addView(text("Пополняй баланс и возвращайся к открытиям.", 13, mutedColor, bottom = 12))
+
+        val dailyStatus = text("", 12, mutedColor, bottom = 8)
+        val dailyButton = Button(this).apply {
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.rgb(24, 27, 21))
+            background = rounded(greenColor, 13)
+            stateListAnimator = null
+            setOnClickListener { claimDailyBonus() }
+        }
+        val dailyCard = vertical().apply {
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(Color.rgb(35, 40, 32), 15)
+            addView(text("ЕЖЕДНЕВНЫЙ БОНУС", 12, Color.WHITE, bold = true, bottom = 4))
+            addView(text("+500 монет · раз в 24 часа", 12, mutedColor, bottom = 8))
+            addView(dailyStatus)
+            addView(dailyButton, LinearLayout.LayoutParams(-1, dp(44)))
+        }
+        card.addView(dailyCard, marginBottom(9))
+
+        val farmStatus = text("", 12, mutedColor, bottom = 8)
+        val farmButton = Button(this).apply {
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = rounded(accentColor, 13)
+            stateListAnimator = null
+            setOnClickListener { claimFarmReward() }
+        }
+        val farmCard = vertical().apply {
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(Color.rgb(36, 34, 43), 15)
+            addView(text("АВАРИЙНЫЙ ФАРМ", 12, Color.WHITE, bold = true, bottom = 4))
+            addView(text("+500 монет · раз в 30 минут", 12, mutedColor, bottom = 8))
+            addView(farmStatus)
+            addView(farmButton, LinearLayout.LayoutParams(-1, dp(44)))
+        }
+        card.addView(farmCard)
+        content.addView(card, marginBottom(12))
+
+        fun refreshClaimButtons() {
+            val now = System.currentTimeMillis()
+            val dailyRemaining = (lastDailyBonusClaimAt + dailyBonusCooldownMs - now).coerceAtLeast(0)
+            dailyStatus.text = if (dailyRemaining == 0L) {
+                "Бонус готов — забери его сейчас."
+            } else {
+                "Следующий бонус через ${formatDuration(dailyRemaining)}."
+            }
+            dailyButton.isEnabled = dailyRemaining == 0L
+            dailyButton.alpha = if (dailyButton.isEnabled) 1f else 0.55f
+            dailyButton.text = if (dailyButton.isEnabled) {
+                "ЗАБРАТЬ БОНУС · +${format(dailyBonusReward)} 🪙"
+            } else {
+                "БОНУС ЧЕРЕЗ ${formatDuration(dailyRemaining)}"
+            }
+
+            val farmRemaining = (lastFarmClaimAt + farmCooldownMs - now).coerceAtLeast(0)
+            val needsCoins = balance < cases.minOf { it.cost }
+            farmStatus.text = when {
+                !needsCoins -> "Фарм откроется, когда не хватит на самый дешёвый кейс."
+                farmRemaining > 0 -> "Следующий сбор через ${formatDuration(farmRemaining)}."
+                else -> "Не хватает на кейс? Забери монеты."
+            }
+            farmButton.isEnabled = needsCoins && farmRemaining == 0L
+            farmButton.alpha = if (farmButton.isEnabled) 1f else 0.55f
+            farmButton.text = when {
+                !needsCoins -> "ДОСТУПНО ПРИ НЕХВАТКЕ МОНЕТ"
+                farmRemaining > 0 -> "СОБРАТЬ ЧЕРЕЗ ${formatDuration(farmRemaining)}"
+                else -> "СОБРАТЬ · +${format(farmReward)} 🪙"
+            }
+        }
+
+        refreshClaimButtons()
+        val refreshTask = object : Runnable {
+            override fun run() {
+                if (selectedScreen != "profile" || isFinishing) return
+                refreshClaimButtons()
+                uiHandler.postDelayed(this, 1_000L)
+            }
+        }
+        profileRefreshTask = refreshTask
+        uiHandler.postDelayed(refreshTask, 1_000L)
+    }
+
+    private fun claimDailyBonus() {
+        val now = System.currentTimeMillis()
+        if (now - lastDailyBonusClaimAt < dailyBonusCooldownMs) {
+            toast("Бонус ещё не готов")
+            return
+        }
+        lastDailyBonusClaimAt = now
+        balance += dailyBonusReward
+        saveGame()
+        render()
+        toast("Ежедневный бонус: +${format(dailyBonusReward)} монет")
+    }
+
+    private fun claimFarmReward() {
+        val now = System.currentTimeMillis()
+        if (balance >= cases.minOf { it.cost }) {
+            toast("Фарм доступен, когда не хватает на самый дешёвый кейс")
+            return
+        }
+        if (now - lastFarmClaimAt < farmCooldownMs) {
+            toast("Фарм ещё восстанавливается")
+            return
+        }
+        lastFarmClaimAt = now
+        balance += farmReward
+        saveGame()
+        render()
+        toast("Фарм завершён: +${format(farmReward)} монет")
     }
 
     private fun addCollectionScreen() {
@@ -1663,6 +1944,7 @@ class MainActivity : Activity() {
             model.startsWith("Motorola") || model.startsWith("Moto") -> "Motorola"
             model.startsWith("OnePlus") -> "OnePlus"
             model.startsWith("realme") -> "realme"
+            model.startsWith("Sony Xperia") -> "Sony"
             model.startsWith("HONOR") -> "HONOR"
             model.startsWith("Huawei") -> "Huawei"
             model.startsWith("Infinix") -> "Infinix"
@@ -1683,7 +1965,10 @@ class MainActivity : Activity() {
             model.startsWith("Samsung Galaxy Z Fold") -> "Galaxy Z Fold"
             model.startsWith("Samsung Galaxy Z") -> "Galaxy Z"
             model.startsWith("Samsung Galaxy S") -> "Galaxy S"
+            model.startsWith("Samsung Galaxy M") -> "Galaxy M"
             model.startsWith("Samsung Galaxy A") -> "Galaxy A"
+            model.startsWith("Samsung Galaxy W") -> "Galaxy W"
+            model.startsWith("Sony Xperia") -> "Xperia"
             model.startsWith("Google Pixel") -> "Pixel"
             model.startsWith("iPhone SE") -> "iPhone SE"
             model.startsWith("iPhone") -> "iPhone"
@@ -1715,7 +2000,10 @@ class MainActivity : Activity() {
             model.startsWith("Nokia") -> "Nokia"
             model.startsWith("Nothing Phone") -> "Nothing Phone"
             model.startsWith("Huawei Mate X") -> "Mate X"
+            model.startsWith("Huawei Mate") -> "Mate"
             model.startsWith("Huawei Pocket") -> "Pocket"
+            model.startsWith("Huawei Pura") -> "Pura"
+            model.startsWith("Huawei P") -> "Huawei P"
             model.startsWith("Huawei") -> "Huawei"
             model.startsWith("nubia Flip") -> "Flip"
             model.startsWith("OPPO Find N") -> "Find N"
@@ -1890,6 +2178,18 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun formatDuration(durationMs: Long): String {
+        val totalSeconds = (durationMs + 999) / 1_000
+        val hours = totalSeconds / 3_600
+        val minutes = (totalSeconds % 3_600) / 60
+        val seconds = totalSeconds % 60
+        return if (hours > 0) {
+            "${hours}ч ${minutes}м"
+        } else {
+            "${minutes}м ${seconds}с"
+        }
+    }
 
     private fun format(value: Int) = "%,d".format(value).replace(',', ' ')
 

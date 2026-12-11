@@ -31,8 +31,11 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
     private val isFoldable = phone.model.contains("Fold", ignoreCase = true) ||
         phone.model.contains("Magic V", ignoreCase = true) ||
         phone.model.contains("X Fold", ignoreCase = true) ||
+        phone.model.contains("Find N", ignoreCase = true) ||
         phone.model.contains("Open", ignoreCase = true) ||
-        phone.model.contains("Mate X", ignoreCase = true)
+        phone.model.contains("Mate X", ignoreCase = true) ||
+        phone.model.contains("Pura X", ignoreCase = true) ||
+        phone.model.contains("Galaxy W", ignoreCase = true)
     private val isFlip = phone.model.contains("Flip", ignoreCase = true) ||
         phone.model.contains("Razr", ignoreCase = true) ||
         phone.model.contains("Pocket", ignoreCase = true)
