@@ -414,6 +414,7 @@ class MainActivity : Activity() {
     private var selectedUpgradeSourceId: String? = null
     private var selectedUpgradeTargetId: String? = null
     private var selectedUpgradeMultiplier: Double? = null
+    private var upgradeTargetRarityFilter = "Все"
     private var upgradeSpinRunning = false
     private var caseRevealRunning = false
     private val contractSelection = mutableMapOf<String, Int>()
@@ -687,6 +688,34 @@ class MainActivity : Activity() {
 
     private fun addSectionTitle(title: String) {
         content.addView(text(title, 12, mutedColor, bold = true), marginBottom(10))
+    }
+
+    private fun addWorkflowStrip(labels: List<String>, activeStep: Int) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        labels.forEachIndexed { index, label ->
+            val isActive = index == activeStep
+            val isComplete = index < activeStep
+            val step = vertical().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(7), dp(4), dp(7))
+                background = when {
+                    isActive -> gradient(intArrayOf(Color.rgb(73, 55, 96), Color.rgb(45, 37, 56)), 12)
+                    isComplete -> rounded(Color.rgb(39, 49, 33), 12)
+                    else -> rounded(Color.rgb(31, 30, 36), 12)
+                }
+            }
+            val color = when {
+                isActive -> Color.WHITE
+                isComplete -> greenColor
+                else -> mutedColor
+            }
+            step.addView(text("0${index + 1}", 10, color, bold = true, bottom = 2))
+            step.addView(text(label, 9, color, bold = true))
+            row.addView(step, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (index < labels.lastIndex) marginEnd = dp(6)
+            })
+        }
+        content.addView(row, marginBottom(14))
     }
 
     private fun addCasePicker() {
@@ -1299,17 +1328,28 @@ class MainActivity : Activity() {
             selectedUpgradeSourceId = null
             selectedUpgradeTargetId = null
             selectedUpgradeMultiplier = null
+            upgradeTargetRarityFilter = "Все"
         }
 
-        val intro = panel()
-        intro.addView(text("Поставь телефон на кон", 18, Color.WHITE, bold = true, bottom = 4))
+        val intro = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(54, 43, 69), cardColor), 20)
+        }
+        intro.addView(text("ПРОКАЧАЙ СВОЮ КОЛЛЕКЦИЮ", 15, Color.WHITE, bold = true, bottom = 5))
         intro.addView(text(
-            "Выбери цель подороже. Шанс виден заранее; при неудаче исходный телефон сгорит.",
+            "Поставь телефон на кон и выбери модель дороже. Чем выше цель, тем ниже шанс; при неудаче ставка сгорит.",
             13, mutedColor
         ))
         content.addView(intro, marginBottom(12))
+        addWorkflowStrip(
+            listOf("ТЕЛЕФОН", "ЦЕЛЬ", "АПГРЕЙД"),
+            when {
+                selectedUpgradeTargetId != null -> 2
+                selectedUpgradeSourceId != null -> 1
+                else -> 0
+            }
+        )
 
-        addSectionTitle("МОЙ ТЕЛЕФОН")
+        addSectionTitle("01 · ВЫБЕРИ СТАВКУ")
         val sourceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val sourceScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1328,6 +1368,7 @@ class MainActivity : Activity() {
                     selectedUpgradeSourceId = phone.id
                     selectedUpgradeTargetId = null
                     selectedUpgradeMultiplier = null
+                    upgradeTargetRarityFilter = "Все"
                     render()
                 }
             }
@@ -1343,22 +1384,31 @@ class MainActivity : Activity() {
             return
         }
 
-        addSectionTitle("ЦЕЛЬ АПГРЕЙДА")
-        val targets = allPhones
+        addSectionTitle("02 · ВЫБЕРИ ЦЕЛЬ")
+        val allTargets = allPhones
             .filter { it.price > source.price }
             .sortedBy { it.price }
-        if (targets.isEmpty()) {
+        if (allTargets.isEmpty()) {
             addEmptyCard("Нет доступной цели", "У этой модели нет телефона дороже для апгрейда.")
             return
         }
+        val targetRarities = listOf("Обычный", "Редкий", "Эпический", "Легендарный")
+            .filter { rarity -> allTargets.any { it.rarity == rarity } }
+        if (upgradeTargetRarityFilter != "Все" && upgradeTargetRarityFilter !in targetRarities) {
+            upgradeTargetRarityFilter = "Все"
+        }
+        val targets = allTargets.filter {
+            upgradeTargetRarityFilter == "Все" || it.rarity == upgradeTargetRarityFilter
+        }
         addSectionTitle("МНОЖИТЕЛЬ")
+        addText("Быстрый выбор цели по минимальному множителю", 12, mutedColor, bottom = 7)
         val multiplierRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val multiplierScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(multiplierRow)
         }
         listOf(1.5, 2.0, 5.0, 10.0).forEach { multiplierOption ->
-            val isAvailable = targets.any { it.price >= source.price * multiplierOption }
+            val isAvailable = allTargets.any { it.price >= source.price * multiplierOption }
             val button = Button(this).apply {
                 text = "×${String.format(java.util.Locale.US, "%.1f", multiplierOption).removeSuffix(".0")}"
                 textSize = 12f
@@ -1369,17 +1419,20 @@ class MainActivity : Activity() {
                     if (selectedUpgradeMultiplier == multiplierOption) accentColor else cardColor,
                     12
                 )
+                stateListAnimator = null
+                alpha = if (isAvailable) 1f else 0.45f
                 setOnClickListener {
                     if (upgradeSpinRunning) {
                         toast("Дождись результата апгрейда")
                         return@setOnClickListener
                     }
-                    val matchingTarget = targets.firstOrNull {
+                    val matchingTarget = allTargets.firstOrNull {
                         it.price >= source.price * multiplierOption
                     }
                     if (matchingTarget != null) {
                         selectedUpgradeMultiplier = multiplierOption
                         selectedUpgradeTargetId = matchingTarget.id
+                        upgradeTargetRarityFilter = matchingTarget.rarity
                         render()
                     }
                 }
@@ -1389,6 +1442,58 @@ class MainActivity : Activity() {
             })
         }
         content.addView(multiplierScroll, marginBottom(8))
+        addSectionTitle("ФИЛЬТР РЕДКОСТИ")
+        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val filterScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(filterRow)
+        }
+        (listOf("Все") + targetRarities).forEach { rarity ->
+            val selected = upgradeTargetRarityFilter == rarity
+            val count = if (rarity == "Все") allTargets.size else allTargets.count { it.rarity == rarity }
+            val button = Button(this).apply {
+                text = if (rarity == "Все") "Все · $count" else "$rarity · $count"
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(if (selected) Color.WHITE else mutedColor)
+                background = rounded(if (selected) accentColor else cardColor, 12)
+                stateListAnimator = null
+                setOnClickListener {
+                    if (upgradeSpinRunning) {
+                        toast("Дождись результата апгрейда")
+                        return@setOnClickListener
+                    }
+                    upgradeTargetRarityFilter = rarity
+                    val selectedTarget = allTargets.firstOrNull { it.id == selectedUpgradeTargetId }
+                    if (rarity != "Все" && selectedTarget?.rarity != rarity) {
+                        selectedUpgradeTargetId = null
+                        selectedUpgradeMultiplier = null
+                    }
+                    render()
+                }
+            }
+            filterRow.addView(button, LinearLayout.LayoutParams(
+                dp(when (rarity) {
+                    "Все" -> 92
+                    "Легендарный" -> 126
+                    else -> 112
+                }),
+                dp(42)
+            ).apply {
+                marginEnd = dp(7)
+            })
+        }
+        content.addView(filterScroll, marginBottom(8))
+        val targetLabel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        targetLabel.addView(
+            text("ДОСТУПНЫЕ МОДЕЛИ", 11, mutedColor, bold = true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        targetLabel.addView(text("${targets.size} из ${allTargets.size}", 11, accentColor, bold = true))
+        content.addView(targetLabel, marginBottom(6))
         val targetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val targetScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1425,6 +1530,8 @@ class MainActivity : Activity() {
             val selection = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                background = gradient(intArrayOf(Color.rgb(40, 42, 36), cardColor), 20)
             }
             selection.addView(phoneMiniCard(source, "МОЯ МОДЕЛЬ"), LinearLayout.LayoutParams(0, -2, 1f))
             selection.addView(text("➜", 20, mutedColor, bold = true).apply {
@@ -1433,6 +1540,7 @@ class MainActivity : Activity() {
             selection.addView(phoneMiniCard(target, "ЦЕЛЬ"), LinearLayout.LayoutParams(0, -2, 1f))
             content.addView(selection, marginBottom(4))
 
+            addSectionTitle("03 · КРУТИ КОЛЕСО")
             val wheel = UpgradeChanceView(this, chance, multiplier)
             content.addView(wheel, LinearLayout.LayoutParams(dp(252), dp(252)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -1440,7 +1548,7 @@ class MainActivity : Activity() {
                 bottomMargin = dp(8)
             })
             val spinButton = Button(this).apply {
-                text = "УЛУЧШИТЬ"
+                text = "ИСПЫТАТЬ УДАЧУ · ${String.format(java.util.Locale.getDefault(), "%.1f", chance)}%"
                 textSize = 17f
                 isAllCaps = false
                 setTextColor(Color.rgb(28, 31, 23))
@@ -1502,7 +1610,7 @@ class MainActivity : Activity() {
     }
 
     private fun addContractScreen() {
-        addSectionTitle("ТЕЛЕФОННЫЙ КОНТРАКТ")
+        addSectionTitle("КОНТРАКТ")
         val owned = ownedPhones()
         contractSelection.toMap().forEach { (id, selected) ->
             val available = inventory[id] ?: 0
@@ -1521,71 +1629,146 @@ class MainActivity : Activity() {
             phone.price * (contractSelection[phone.id] ?: 0)
         }
         val info = panel().apply {
-            background = gradient(intArrayOf(Color.rgb(47, 37, 57), cardColor), 18)
+            background = gradient(intArrayOf(Color.rgb(53, 42, 69), Color.rgb(31, 29, 36)), 20)
         }
-        info.addView(text("Обменивай телефоны на новую модель", 17, Color.WHITE, bold = true, bottom = 5))
-        info.addView(text("Выбери от 2 до 5 телефонов. Результат может стоить дешевле вложенных.", 12, mutedColor))
-        info.addView(text(
-            "Выбрано $selectedCount / 5   ·   стоимость ${format(selectedValue)} 🪙",
-            13, Color.rgb(215, 195, 255), bold = true, top = 10
-        ))
-        content.addView(info, marginBottom(12))
-        addSectionTitle("ТЕЛЕФОНЫ В КОЛЛЕКЦИИ")
+        info.addView(text("СОБЕРИ КОНТРАКТ", 16, Color.WHITE, bold = true, bottom = 4))
+        info.addView(text("Обменивай 2–5 телефонов на одну новую модель.", 12, mutedColor, bottom = 12))
 
-        owned.forEach { (phone, count) ->
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val countStat = vertical().apply {
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = rounded(Color.rgb(39, 35, 48), 13)
+            addView(text("ПРЕДМЕТОВ", 9, mutedColor, bold = true, bottom = 3))
+            addView(text("$selectedCount / 5", 18, Color.WHITE, bold = true))
+        }
+        val valueStat = vertical().apply {
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = rounded(Color.rgb(39, 35, 48), 13)
+            addView(text("СУММА", 9, mutedColor, bold = true, bottom = 3))
+            addView(text("${format(selectedValue)} 🪙", 18, greenColor, bold = true))
+        }
+        stats.addView(countStat, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = dp(6)
+        })
+        stats.addView(valueStat, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(6)
+        })
+        info.addView(stats, marginBottom(10))
+
+        val progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        repeat(5) { index ->
+            val segment = View(this).apply {
+                background = rounded(
+                    if (index < selectedCount) greenColor else Color.rgb(54, 51, 61),
+                    4
+                )
+            }
+            progress.addView(segment, LinearLayout.LayoutParams(0, dp(7), 1f).apply {
+                if (index < 4) marginEnd = dp(5)
+            })
+        }
+        info.addView(progress, marginBottom(10))
+        val possibleResults = allPhones.filter { it.price <= selectedValue }
+        val resultSummary = when {
+            selectedCount < 2 -> "Добавь ещё ${2 - selectedCount} телефон${if (selectedCount == 0) "а" else ""} — от двух начинается контракт."
+            possibleResults.isEmpty() -> "Для этой суммы пока нет доступного результата."
+            else -> "В пуле ${possibleResults.size} моделей · максимум ${format(possibleResults.maxOf { it.price })} 🪙."
+        }
+        info.addView(text(resultSummary, 11, Color.rgb(215, 195, 255), bold = true))
+        content.addView(info, marginBottom(10))
+        addWorkflowStrip(
+            listOf("ВЫБРАТЬ", "2–5 ШТУК", "РЕЗУЛЬТАТ"),
+            when {
+                selectedCount >= 2 -> 2
+                selectedCount > 0 -> 1
+                else -> 0
+            }
+        )
+        addSectionTitle("ТЕЛЕФОНЫ · СНАЧАЛА ВЫБРАННЫЕ")
+
+        val sortedOwned = owned.sortedWith(
+            compareByDescending<Pair<Phone, Int>> { contractSelection[it.first.id] ?: 0 }
+                .thenByDescending { it.first.price }
+        )
+        sortedOwned.forEach { (phone, count) ->
             val selected = contractSelection[phone.id] ?: 0
             val row = panel().apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(
-                    if (selected > 0) Color.rgb(45, 37, 55) else cardColor,
-                    14
-                )
+                background = if (selected > 0) {
+                    gradient(intArrayOf(Color.rgb(52, 43, 66), Color.rgb(35, 33, 40)), 15)
+                } else {
+                    rounded(cardColor, 15)
+                }
             }
-            row.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(48), dp(72)).apply {
+            row.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(52), dp(78)).apply {
                 marginEnd = dp(8)
             })
             val details = vertical()
-            details.addView(text(phone.model, 12, Color.WHITE, bold = true))
-            details.addView(text("${format(phone.price)} 🪙 · есть $count", 10, mutedColor, top = 4))
+            details.addView(text(phone.model, 12, Color.WHITE, bold = true).apply {
+                maxLines = 2
+            })
+            details.addView(text("${rarityMark(phone.rarity)} ${format(phone.price)} 🪙 · в наличии $count", 10, mutedColor, top = 4))
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
 
             val minus = Button(this).apply {
                 text = "−"
-                textSize = 17f
+                textSize = 20f
                 isAllCaps = false
                 isEnabled = selected > 0
+                setTextColor(if (isEnabled) Color.WHITE else mutedColor)
+                background = rounded(if (isEnabled) Color.rgb(57, 48, 69) else Color.rgb(37, 36, 42), 11)
+                stateListAnimator = null
+                alpha = if (isEnabled) 1f else 0.45f
                 setOnClickListener {
                     if (selected <= 1) contractSelection.remove(phone.id)
                     else contractSelection[phone.id] = selected - 1
                     render()
                 }
             }
-            row.addView(minus, LinearLayout.LayoutParams(dp(40), dp(42)))
+            row.addView(minus, LinearLayout.LayoutParams(dp(38), dp(40)))
             row.addView(text("$selected", 13, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(26), -2))
+                background = rounded(if (selected > 0) accentColor else Color.rgb(39, 38, 45), 9)
+            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
             val plus = Button(this).apply {
                 text = "+"
-                textSize = 17f
+                textSize = 20f
                 isAllCaps = false
                 isEnabled = selected < count && selectedCount < 5
+                setTextColor(if (isEnabled) Color.WHITE else mutedColor)
+                background = rounded(if (isEnabled) accentColor else Color.rgb(37, 36, 42), 11)
+                stateListAnimator = null
+                alpha = if (isEnabled) 1f else 0.45f
                 setOnClickListener {
                     contractSelection[phone.id] = selected + 1
                     render()
                 }
             }
-            row.addView(plus, LinearLayout.LayoutParams(dp(40), dp(42)))
+            row.addView(plus, LinearLayout.LayoutParams(dp(38), dp(40)))
             content.addView(row, marginBottom(8))
         }
 
         val create = Button(this).apply {
-            text = "СОБРАТЬ КОНТРАКТ"
+            text = if (selectedCount in 2..5) {
+                "СОБРАТЬ КОНТРАКТ · $selectedCount / 5"
+            } else {
+                "ВЫБЕРИ ЕЩЁ ${2 - selectedCount}"
+            }
             textSize = 15f
             isAllCaps = false
             isEnabled = selectedCount in 2..5
             setTextColor(Color.WHITE)
-            background = rounded(if (isEnabled) accentColor else Color.rgb(65, 63, 70), 14)
+            background = if (isEnabled) {
+                gradient(intArrayOf(Color.rgb(185, 143, 255), accentColor), 15)
+            } else {
+                rounded(Color.rgb(55, 53, 61), 15)
+            }
+            stateListAnimator = null
+            alpha = if (isEnabled) 1f else 0.65f
             setOnClickListener { resolveContract() }
         }
         content.addView(create, LinearLayout.LayoutParams(-1, dp(54)).apply {
@@ -2088,8 +2271,16 @@ class MainActivity : Activity() {
     ): LinearLayout = vertical().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(6), dp(8), dp(6), dp(8))
-            background = rounded(if (selected) Color.rgb(56, 42, 75) else Color.rgb(34, 33, 39), 14)
+            background = if (selected) {
+                gradient(intArrayOf(Color.rgb(65, 50, 84), Color.rgb(37, 34, 42)), 15)
+            } else {
+                rounded(Color.rgb(34, 33, 39), 15)
+            }
             setOnClickListener { onClick() }
+            contentDescription = "${phone.model}, ${phone.rarity}, $detail"
+            addView(text("${rarityMark(phone.rarity)} ${phone.rarity.uppercase()}", 9, rarityColor(phone.rarity), bold = true).apply {
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, dp(18)))
             addView(PhoneIllustrationView(this@MainActivity, phone), LinearLayout.LayoutParams(dp(66), dp(98)))
             addView(text(phone.model, 10, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -2105,15 +2296,19 @@ class MainActivity : Activity() {
         val card = vertical().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(6), dp(8), dp(6), dp(8))
-            background = rounded(Color.rgb(35, 33, 40), 14)
+            background = if (label == "ЦЕЛЬ") {
+                gradient(intArrayOf(Color.rgb(42, 48, 34), Color.rgb(35, 33, 40)), 15)
+            } else {
+                gradient(intArrayOf(Color.rgb(48, 39, 61), Color.rgb(35, 33, 40)), 15)
+            }
         }
-        card.addView(text(label, 9, mutedColor, bold = true, bottom = 3))
-        card.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(54), dp(80)))
+        card.addView(text(label, 9, if (label == "ЦЕЛЬ") greenColor else Color.rgb(208, 183, 255), bold = true, bottom = 3))
+        card.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(58), dp(84)))
         card.addView(text(phone.model, 10, Color.WHITE, bold = true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
         }, LinearLayout.LayoutParams(-1, dp(30)))
-        card.addView(text("${format(phone.price)} 🪙", 10, greenColor, bold = true).apply {
+        card.addView(text("${rarityMark(phone.rarity)} ${format(phone.price)} 🪙", 10, greenColor, bold = true).apply {
             gravity = Gravity.CENTER
         })
         return card
@@ -2205,6 +2400,13 @@ class MainActivity : Activity() {
         "Эпический" -> "🟣"
         "Редкий" -> "🔵"
         else -> "⚪"
+    }
+
+    private fun rarityColor(rarity: String) = when (rarity) {
+        "Легендарный" -> Color.rgb(255, 178, 86)
+        "Эпический" -> Color.rgb(197, 149, 255)
+        "Редкий" -> Color.rgb(113, 181, 255)
+        else -> Color.rgb(197, 198, 205)
     }
 
     private fun toast(message: String) {
