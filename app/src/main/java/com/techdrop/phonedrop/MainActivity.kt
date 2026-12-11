@@ -1,12 +1,15 @@
 package com.techdrop.phonedrop
 
 import android.app.Activity
+import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -17,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.view.animation.DecelerateInterpolator
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
 
@@ -34,7 +38,6 @@ private data class Case(
     val cost: Int,
     val description: String,
     val phones: List<Phone>,
-    val avatar: String = "📦",
     val accentColor: Int = Color.rgb(160, 96, 254)
 )
 
@@ -144,7 +147,37 @@ class MainActivity : Activity() {
             Phone("redminote14", "Redmi Note 14", "Обычный", 90, 0),
             Phone("galaxya26", "Samsung Galaxy A26", "Редкий", 120, 0),
             Phone("pocom7pro", "POCO M7 Pro", "Редкий", 125, 0),
-            Phone("honorx9c", "HONOR X9c", "Редкий", 140, 0)
+            Phone("honorx9c", "HONOR X9c", "Редкий", 140, 0),
+            Phone("galaxya05s", "Samsung Galaxy A05s", "Обычный", 40, 0),
+            Phone("galaxya07", "Samsung Galaxy A07", "Обычный", 55, 0),
+            Phone("galaxya17", "Samsung Galaxy A17", "Обычный", 95, 0),
+            Phone("galaxya36", "Samsung Galaxy A36", "Редкий", 260, 0),
+            Phone("galaxya55", "Samsung Galaxy A55", "Редкий", 320, 0),
+            Phone("redmia5", "Redmi A5", "Обычный", 32, 0),
+            Phone("redmi13c", "Redmi 13C", "Обычный", 42, 0),
+            Phone("redmi15c", "Redmi 15C", "Обычный", 65, 0),
+            Phone("pococ65", "POCO C65", "Обычный", 40, 0),
+            Phone("pocom6", "POCO M6", "Обычный", 80, 0),
+            Phone("motog24", "Moto G24", "Обычный", 55, 0),
+            Phone("motog35", "Moto G35 5G", "Обычный", 95, 0),
+            Phone("motog55", "Moto G55 5G", "Редкий", 130, 0),
+            Phone("realmec61", "realme C61", "Обычный", 45, 0),
+            Phone("realmec65", "realme C65", "Обычный", 68, 0),
+            Phone("realmec71", "realme C71", "Обычный", 75, 0),
+            Phone("honorx5b", "HONOR X5b", "Обычный", 35, 0),
+            Phone("honorx7c", "HONOR X7c", "Обычный", 85, 0),
+            Phone("honorx8c", "HONOR X8c", "Редкий", 130, 0),
+            Phone("infinixsmart9", "Infinix Smart 9", "Обычный", 35, 0),
+            Phone("infinixhot50i", "Infinix HOT 50i", "Обычный", 55, 0),
+            Phone("tecnospark30c", "TECNO Spark 30C", "Обычный", 45, 0),
+            Phone("nokiag22", "Nokia G22", "Обычный", 45, 0),
+            Phone("nordce4lite", "OnePlus Nord CE4 Lite", "Редкий", 180, 0),
+            Phone("nordce5", "OnePlus Nord CE5", "Редкий", 250, 0),
+            Phone("pixel8a", "Google Pixel 8a", "Редкий", 380, 0),
+            Phone("pixel9a", "Google Pixel 9a", "Эпический", 500, 0),
+            Phone("iphone11", "iPhone 11", "Редкий", 300, 0),
+            Phone("iphone14plus", "iPhone 14 Plus", "Эпический", 800, 0),
+            Phone("motorolarazr50", "Motorola Razr 50", "Эпический", 550, 0)
         )
         val catalogById = (legacyCases.flatMap { it.phones } + budgetPhones)
             .associateBy { it.id }
@@ -159,29 +192,29 @@ class MainActivity : Activity() {
 
     private val cases by lazy {
         val phoneById = phoneCatalog.associateBy { it.id }
-        val regularOdds = listOf(45, 28, 16, 8, 3)
-        val premiumOdds = listOf(40, 28, 17, 10, 5)
+        val regularOdds = listOf(62, 22, 10, 4, 2)
+        val premiumOdds = listOf(68, 18, 9, 3, 2)
         listOf(
-            makeCase(phoneById, "pocket", "Карманный старт", "🪙", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia3", "galaxya06", "motog05", "realmenote60", "redmi14c"), regularOdds),
-            makeCase(phoneById, "red-tag", "Красный ценник", "🏷️", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("galaxya06", "redmi14c", "pococ75", "honorx6b", "galaxya16"), regularOdds),
-            makeCase(phoneById, "student", "Студенческий вайб", "🎒", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("motog05", "realmenote60", "nokiag42", "motog54", "redminote14"), regularOdds),
-            makeCase(phoneById, "battery", "Заряд на весь день", "🔋", 0xFF75D36B.toInt(), 180, "Бюджетные модели с большим запасом энергии.", listOf("redmi14c", "honorx6b", "realmec75", "redminote17", "honorx9c"), regularOdds),
-            makeCase(phoneById, "colors", "Яркие краски", "🌈", 0xFFD77BE8.toInt(), 220, "Яркие экраны и стильные корпуса.", listOf("galaxya16", "redminote14", "galaxya26", "pocom7pro", "galaxya56"), regularOdds),
-            makeCase(phoneById, "first-photo", "Первые кадры", "📸", 0xFFFFA05E.toInt(), 260, "Камерофоны от доступных моделей до Pixel.", listOf("redminote17", "motoedge50neo", "pixel6a", "galaxya56", "pixel7"), regularOdds),
-            makeCase(phoneById, "turbo", "Турбо-режим", "⚡", 0xFFFFD34D.toInt(), 320, "Шустрые телефоны для игр и приложений.", listOf("pococ75", "pocox7pro", "nord4", "s21fe", "s22"), regularOdds),
-            makeCase(phoneById, "pixel", "Чистый Android", "🤖", 0xFF7FAAFF.toInt(), 390, "Линейка Pixel с фирменными камерами.", listOf("pixel6a", "pixel7", "pixel8", "pixel9", "pixel9pro"), regularOdds),
-            makeCase(phoneById, "apple", "Яблочный сад", "🍏", 0xFF8DD17E.toInt(), 480, "Поколения iPhone — от классики до новинок.", listOf("iphone12", "iphone13", "iphone15", "iphone16", "iphone17"), regularOdds),
-            makeCase(phoneById, "night", "Ночной город", "🌃", 0xFF7B78EA.toInt(), 600, "Флагманы с яркими экранами и камерами.", listOf("s21fe", "s22", "s23", "s24", "s25ultra"), regularOdds),
-            makeCase(phoneById, "fold", "Складной сюрприз", "🦋", 0xFF5CCABD.toInt(), 750, "Складные модели Samsung и Google.", listOf("zflip6", "zflip7", "fold6", "pixel10fold", "fold7"), regularOdds),
-            makeCase(phoneById, "portrait", "Портретный режим", "✨", 0xFFFFB85E.toInt(), 900, "Камерофоны с эффектным дизайном.", listOf("honor200", "honormagic7pro", "honormagic8pro", "xiaomi14", "xiaomi15"), regularOdds),
-            makeCase(phoneById, "neon", "Неоновый импульс", "💜", 0xFFB36BF1.toInt(), 1100, "Необычные корпуса и мощные смартфоны.", listOf("nothing2a", "redminote17", "pocox7pro", "motoedge50neo", "vivoX200ultra"), regularOdds),
-            makeCase(phoneById, "titanium", "Титановый блеск", "💎", 0xFF78C8D6.toInt(), 1400, "Премиальные материалы и топовые модели.", listOf("iphone15pro", "iphone16pro", "iphone17pro", "iphone16promax", "iphone17promax"), premiumOdds),
-            makeCase(phoneById, "gold", "Золотой дроп", "👑", 0xFFFFD05B.toInt(), 1700, "Подборка флагманов для большой коллекции.", listOf("xiaomi15", "s24ultra", "xiaomi17ultra", "vivox300ultra", "iphone17promax"), premiumOdds),
-            makeCase(phoneById, "shield", "Стальной щит", "🛡️", 0xFF9BAAC1.toInt(), 2000, "Надёжные премиальные устройства.", listOf("pixel10proxl", "s25ultra", "iphone17pro", "honormagic8pro", "fold7"), premiumOdds),
-            makeCase(phoneById, "orbit", "Орбита", "🪐", 0xFF8173F3.toInt(), 2400, "Технологии следующего уровня.", listOf("pixel10fold", "iphoneair", "fold7", "iphone17promax", "xiaomi17ultra"), premiumOdds),
-            makeCase(phoneById, "lion", "Золотой лев", "🦁", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("iphone17promax", "vivox300ultra", "honormagic8pro", "pixel10fold", "s25ultra"), premiumOdds),
-            makeCase(phoneById, "black-hole", "Чёрная орбита", "🌑", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("iphone16promax", "pixel10fold", "vivoX200ultra", "vivox300ultra", "fold7"), premiumOdds),
-            makeCase(phoneById, "techdrop-legend", "Легенда TechDrop", "🐉", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("iphone17pro", "iphone17promax", "honormagic8pro", "xiaomi17ultra", "fold7"), premiumOdds)
+            makeCase(phoneById, "pocket", "На сдачу", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia5", "galaxya05s", "infinixsmart9", "motog05", "redmi15c"), regularOdds),
+            makeCase(phoneById, "red-tag", "Красная цена", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("honorx5b", "pococ65", "redmi13c", "tecnospark30c", "galaxya07"), regularOdds),
+            makeCase(phoneById, "student", "Первый дроп", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("realmec61", "nokiag22", "motog24", "infinixhot50i", "motog35"), regularOdds),
+            makeCase(phoneById, "battery", "Полный заряд", 0xFF75D36B.toInt(), 180, "Бюджетные модели с большим запасом энергии.", listOf("realmec65", "realmec71", "pocom6", "honorx7c", "galaxya17"), regularOdds),
+            makeCase(phoneById, "colors", "Яркий экран", 0xFFD77BE8.toInt(), 220, "Яркие экраны и стильные корпуса.", listOf("galaxya26", "pocom7pro", "motog55", "honorx8c", "galaxya56"), regularOdds),
+            makeCase(phoneById, "first-photo", "Фотоохота", 0xFFFFA05E.toInt(), 260, "Камерофоны от доступных моделей до Pixel.", listOf("pixel6a", "redminote17", "motoedge50neo", "galaxya36", "pixel7"), regularOdds),
+            makeCase(phoneById, "turbo", "Турбо", 0xFFFFD34D.toInt(), 320, "Шустрые телефоны для игр и приложений.", listOf("pococ75", "nordce4lite", "nord4", "pocox7pro", "s21fe"), regularOdds),
+            makeCase(phoneById, "pixel", "Пиксельный дроп", 0xFF7FAAFF.toInt(), 390, "Линейка Pixel с фирменными камерами.", listOf("pixel6a", "pixel8", "pixel7", "pixel8a", "pixel9a"), regularOdds),
+            makeCase(phoneById, "apple", "Яблочный дроп", 0xFF8DD17E.toInt(), 480, "Поколения iPhone — от классики до новинок.", listOf("iphone12", "iphone11", "iphone13", "iphone15", "iphone16"), regularOdds),
+            makeCase(phoneById, "night", "Ночной рейд", 0xFF7B78EA.toInt(), 600, "Флагманы с яркими экранами и камерами.", listOf("s21fe", "galaxya36", "galaxya55", "s22", "s24"), regularOdds),
+            makeCase(phoneById, "fold", "Складной риск", 0xFF5CCABD.toInt(), 750, "Складные модели и доступные смартфоны.", listOf("galaxya36", "galaxya55", "motorolarazr50", "zflip6", "fold6"), regularOdds),
+            makeCase(phoneById, "portrait", "Портрет", 0xFFFFB85E.toInt(), 900, "Камерофоны с эффектным дизайном.", listOf("honor200", "pixel8a", "iphone14plus", "xiaomi14", "xiaomi15"), regularOdds),
+            makeCase(phoneById, "neon", "Неоновый дроп", 0xFFB36BF1.toInt(), 1100, "Необычные корпуса и мощные смартфоны.", listOf("redminote17", "motoedge50neo", "nothing2a", "pocox7pro", "vivoX200ultra"), regularOdds),
+            makeCase(phoneById, "titanium", "Титан", 0xFF78C8D6.toInt(), 1400, "Премиальные материалы и топовые модели.", listOf("iphone12", "iphone11", "iphone13", "iphone15pro", "iphone16pro"), premiumOdds),
+            makeCase(phoneById, "gold", "Золотой запас", 0xFFFFD05B.toInt(), 1700, "Подборка флагманов для большой коллекции.", listOf("s23", "pixel8a", "xiaomi15", "s24ultra", "xiaomi17ultra"), premiumOdds),
+            makeCase(phoneById, "shield", "Стальной кейс", 0xFF9BAAC1.toInt(), 2000, "Надёжные модели и редкие флагманы.", listOf("nordce5", "galaxya55", "pixel9", "fold6", "pixel10proxl"), premiumOdds),
+            makeCase(phoneById, "orbit", "Орбита", 0xFF8173F3.toInt(), 2400, "Технологии следующего уровня.", listOf("pixel9a", "s24", "iphone15pro", "fold6", "fold7"), premiumOdds),
+            makeCase(phoneById, "lion", "Большой куш", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("galaxya55", "pixel8a", "fold6", "s24ultra", "pixel10proxl"), premiumOdds),
+            makeCase(phoneById, "black-hole", "Чёрная дыра", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("nordce5", "iphone14plus", "s24ultra", "pixel10fold", "fold7"), premiumOdds),
+            makeCase(phoneById, "techdrop-legend", "Джекпот", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("galaxya55", "pixel9a", "s25ultra", "pixel10proxl", "iphone17pro"), premiumOdds)
         )
     }
 
@@ -189,7 +222,6 @@ class MainActivity : Activity() {
         phoneById: Map<String, Phone>,
         id: String,
         name: String,
-        avatar: String,
         accentColor: Int,
         cost: Int,
         description: String,
@@ -202,14 +234,17 @@ class MainActivity : Activity() {
             requireNotNull(phoneById[phoneId]) { "Unknown phone $phoneId in case $id" }
                 .copy(weight = weight)
         }
-        return Case(id, name, cost, description, phones, avatar, accentColor)
+        return Case(id, name, cost, description, phones, accentColor)
     }
 
+    private val maxCaseBatch = 10
     private var balance = 1500
     private var selectedCaseId = "pocket"
     private var selectedScreen = "cases"
     private var inventory = mutableMapOf<String, Int>()
     private var pendingPhone: Phone? = null
+    private val queuedPhones = mutableListOf<Phone>()
+    private var batchCaseId: String? = null
     private var selectedUpgradeSourceId: String? = null
     private var selectedUpgradeTargetId: String? = null
     private var selectedUpgradeMultiplier: Double? = null
@@ -243,6 +278,12 @@ class MainActivity : Activity() {
         val json = JSONObject(savedInventory)
         val phoneById = allPhones.associateBy { it.id }
         pendingPhone = phoneById[prefs.getString("pendingPhone", "")]
+        batchCaseId = prefs.getString("batchCaseId", null)
+            ?.takeIf { id -> cases.any { it.id == id } }
+        val savedQueue = JSONArray(prefs.getString("queuedPhones", "[]"))
+        for (index in 0 until savedQueue.length()) {
+            phoneById[savedQueue.optString(index)]?.let(queuedPhones::add)
+        }
         for (key in json.keys()) {
             if (key in phoneById) {
                 val count = json.optInt(key, 0)
@@ -253,12 +294,16 @@ class MainActivity : Activity() {
 
     private fun saveGame() {
         val json = JSONObject()
+        val queue = JSONArray()
         inventory.forEach { (id, count) -> json.put(id, count) }
+        queuedPhones.forEach { queue.put(it.id) }
         prefs.edit()
             .putInt("balance", balance)
             .putInt("xp", xp)
             .putString("inventory", json.toString())
             .putString("pendingPhone", pendingPhone?.id.orEmpty())
+            .putString("queuedPhones", queue.toString())
+            .putString("batchCaseId", batchCaseId.orEmpty())
             .apply()
     }
 
@@ -382,17 +427,6 @@ class MainActivity : Activity() {
 
     private fun caseTile(case: Case): LinearLayout {
         val selected = case.id == selectedCaseId
-        val avatar = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(case.accentColor, darken(case.accentColor))
-            ).apply {
-                shape = GradientDrawable.OVAL
-            }
-            addView(text(case.avatar, 25, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-            }, FrameLayout.LayoutParams(-1, -1))
-        }
         val details = vertical().apply {
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -408,7 +442,7 @@ class MainActivity : Activity() {
             background = rounded(cardColor, 16).apply {
                 setStroke(dp(if (selected) 2 else 1), if (selected) case.accentColor else Color.rgb(48, 46, 54))
             }
-            addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            addView(CaseIconView(this@MainActivity, case.id, case.accentColor), LinearLayout.LayoutParams(dp(52), dp(52)).apply {
                 marginEnd = dp(9)
             })
             addView(details, LinearLayout.LayoutParams(0, -1, 1f))
@@ -417,8 +451,13 @@ class MainActivity : Activity() {
                     toast("Дождись завершения анимации")
                     return@setOnClickListener
                 }
+                if (pendingPhone != null) {
+                    toast("Сначала забери или продай выпавший телефон")
+                    return@setOnClickListener
+                }
                 selectedCaseId = case.id
                 render()
+                showCaseDialog(case)
             }
         }
     }
@@ -464,20 +503,174 @@ class MainActivity : Activity() {
         card.addView(text(oddsText, 12, Color.rgb(214, 214, 227), bottom = 16))
 
         val openButton = Button(this).apply {
-            text = if (pendingPhone == null) "ОТКРЫТЬ · 🪙 ${format(case.cost)}"
+            text = if (pendingPhone == null) "ВЫБРАТЬ КЕЙС · 🪙 ${format(case.cost)}"
             else "СНАЧАЛА ЗАБЕРИ ВЫПАВШИЙ ТЕЛЕФОН"
             textSize = 14f
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = rounded(if (pendingPhone == null) accentColor else Color.DKGRAY, 14)
             isEnabled = pendingPhone == null
-            setOnClickListener { openCase(case) }
+            setOnClickListener {
+                if (pendingPhone == null) showCaseDialog(case)
+            }
         }
         card.addView(openButton, LinearLayout.LayoutParams(-1, dp(54)))
         if (balance < case.cost && pendingPhone == null) {
             card.addView(text("Не хватает монет — продавай телефоны из коллекции.", 12, mutedColor, top = 8))
         }
         content.addView(card, marginBottom(20))
+    }
+
+    private fun showCaseDialog(case: Case) {
+        if (pendingPhone != null || caseRevealRunning || upgradeSpinRunning) return
+
+        val dialog = Dialog(this)
+        val maximumAffordable = (balance / case.cost).coerceAtMost(maxCaseBatch)
+        var quantity = 1
+        val root = vertical().apply {
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = rounded(cardColor, 22)
+        }
+        val scrollContent = vertical()
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(CaseIconView(this, case.id, case.accentColor), LinearLayout.LayoutParams(dp(62), dp(62)).apply {
+            marginEnd = dp(12)
+        })
+        val titleBlock = vertical().apply { gravity = Gravity.CENTER_VERTICAL }
+        titleBlock.addView(text(case.name, 20, Color.WHITE, bold = true))
+        titleBlock.addView(text("${format(case.cost)} 🪙 за кейс", 13, case.accentColor, bold = true, top = 4))
+        heading.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 28f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+            setOnClickListener { dialog.dismiss() }
+        }
+        heading.addView(close, LinearLayout.LayoutParams(dp(36), dp(44)))
+        scrollContent.addView(heading, marginBottom(8))
+        scrollContent.addView(text(case.description, 13, mutedColor, bottom = 12))
+        scrollContent.addView(caseHero(case), LinearLayout.LayoutParams(-1, dp(128)).apply {
+            bottomMargin = dp(14)
+        })
+        scrollContent.addView(text("СОДЕРЖИМОЕ И ШАНСЫ", 11, mutedColor, bold = true, bottom = 6))
+        case.phones.sortedByDescending { it.price }.forEach { phone ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(4), dp(10), dp(4))
+                background = rounded(Color.rgb(36, 34, 41), 12)
+            }
+            row.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(38), dp(56)))
+            val phoneName = text(phone.model, 12, Color.WHITE, bold = true).apply {
+                maxLines = 2
+            }
+            row.addView(phoneName, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(8)
+            })
+            val values = vertical().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+            values.addView(text("${phone.weight}%", 13, case.accentColor, bold = true))
+            values.addView(text("${format(phone.price)} 🪙", 10, mutedColor, top = 2))
+            row.addView(values)
+            scrollContent.addView(row, marginBottom(6))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(scrollContent)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val quantityRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        val minus = Button(this).apply {
+            text = "−"
+            textSize = 22f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(46, 43, 53), 12)
+        }
+        val quantityLabel = text("1 кейс", 15, Color.WHITE, bold = true).apply {
+            gravity = Gravity.CENTER
+        }
+        val plus = Button(this).apply {
+            text = "+"
+            textSize = 22f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(46, 43, 53), 12)
+        }
+        quantityRow.addView(minus, LinearLayout.LayoutParams(dp(52), dp(46)))
+        quantityRow.addView(quantityLabel, LinearLayout.LayoutParams(0, -2, 1f))
+        quantityRow.addView(plus, LinearLayout.LayoutParams(dp(52), dp(46)))
+        root.addView(quantityRow)
+
+        val totalLabel = text("", 12, mutedColor, bottom = 8).apply {
+            gravity = Gravity.CENTER
+        }
+        root.addView(totalLabel)
+        val purchase = Button(this).apply {
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(accentColor, 14)
+        }
+        root.addView(purchase, LinearLayout.LayoutParams(-1, dp(52)))
+
+        fun updateQuantityControls() {
+            val affordable = maximumAffordable > 0
+            val total = case.cost.toLong() * quantity
+            quantityLabel.text = "$quantity ${caseWord(quantity)}"
+            totalLabel.text = if (affordable) {
+                "Итого: ${format(total.toInt())} 🪙  ·  можно купить до $maximumAffordable"
+            } else {
+                "Не хватает монет даже на один кейс"
+            }
+            plus.isEnabled = affordable && quantity < maximumAffordable
+            minus.isEnabled = quantity > 1
+            purchase.isEnabled = affordable
+            purchase.text = if (affordable) {
+                "ОТКРЫТЬ $quantity ${caseWord(quantity).uppercase()} · ${format(total.toInt())} 🪙"
+            } else {
+                "НЕ ХВАТАЕТ МОНЕТ"
+            }
+            plus.alpha = if (plus.isEnabled) 1f else 0.45f
+            minus.alpha = if (minus.isEnabled) 1f else 0.45f
+            purchase.alpha = if (purchase.isEnabled) 1f else 0.55f
+        }
+        minus.setOnClickListener {
+            quantity = (quantity - 1).coerceAtLeast(1)
+            updateQuantityControls()
+        }
+        plus.setOnClickListener {
+            quantity = (quantity + 1).coerceAtMost(maximumAffordable)
+            updateQuantityControls()
+        }
+        purchase.setOnClickListener {
+            dialog.dismiss()
+            openCases(case, quantity)
+        }
+        updateQuantityControls()
+
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = 0.82f }
+            setLayout(
+                (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.84f).toInt()
+            )
+        }
     }
 
     private fun caseHero(case: Case): FrameLayout {
@@ -518,7 +711,7 @@ class MainActivity : Activity() {
                 topMargin = dp(4)
             })
         }
-        hero.addView(text("${case.avatar}  ${case.name.uppercase()}", 10, Color.argb(220, 255, 255, 255), bold = true).apply {
+        hero.addView(text("${case.name.uppercase()}  ·  ${format(case.cost)} 🪙", 10, Color.argb(220, 255, 255, 255), bold = true).apply {
             gravity = Gravity.TOP or Gravity.START
         }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
             leftMargin = dp(12)
@@ -527,22 +720,32 @@ class MainActivity : Activity() {
         return hero
     }
 
-    private fun openCase(case: Case) {
+    private fun openCases(case: Case, requestedQuantity: Int) {
         if (pendingPhone != null) return
-        if (balance < case.cost) {
+        val quantity = requestedQuantity.coerceIn(1, maxCaseBatch)
+        val totalCost = case.cost.toLong() * quantity
+        if (balance.toLong() < totalCost) {
             toast("Не хватает монет для этого кейса")
             return
         }
-        balance -= case.cost
-        val roll = Random.nextInt(100)
-        var total = 0
-        pendingPhone = case.phones.first { phone ->
-            total += phone.weight
-            roll < total
-        }
+        balance -= totalCost.toInt()
+        val drops = List(quantity) { rollPhone(case) }
+        pendingPhone = drops.first()
+        queuedPhones.clear()
+        queuedPhones.addAll(drops.drop(1))
+        batchCaseId = case.id.takeIf { quantity > 1 }
         caseRevealRunning = true
         saveGame()
         render(resetScroll = true)
+    }
+
+    private fun rollPhone(case: Case): Phone {
+        val roll = Random.nextInt(100)
+        var total = 0
+        return case.phones.first { phone ->
+            total += phone.weight
+            roll < total
+        }
     }
 
     private fun addRevealCard(phone: Phone) {
@@ -569,6 +772,15 @@ class MainActivity : Activity() {
             return
         }
 
+        if (batchCaseId != null) {
+            card.addView(text(
+                "В ЭТОЙ ПОКУПКЕ ОСТАЛОСЬ КЕЙСОВ: ${queuedPhones.size + 1}",
+                11,
+                Color.rgb(220, 202, 255),
+                bold = true,
+                bottom = 8
+            ))
+        }
         card.addView(text("ТЕБЕ ВЫПАЛО!", 12, Color.rgb(196, 181, 253), bold = true, bottom = 8))
         val illustration = FrameLayout(this)
         illustration.addView(PhoneIllustrationView(this, phone), FrameLayout.LayoutParams(-1, -1))
@@ -614,7 +826,7 @@ class MainActivity : Activity() {
 
     private fun createCaseRoulette(prize: Phone): CaseRoulette {
         val winningIndex = 34
-        val activeCase = cases.first { it.id == selectedCaseId }
+        val activeCase = cases.first { it.id == (batchCaseId ?: selectedCaseId) }
         val reelPhones = MutableList(40) { activeCase.phones.random() }.apply {
             this[winningIndex] = prize
         }
@@ -712,10 +924,16 @@ class MainActivity : Activity() {
         } else {
             balance += phone.price
         }
-        pendingPhone = null
         xp += 10
+        pendingPhone = queuedPhones.firstOrNull()
+        if (pendingPhone != null) {
+            queuedPhones.removeAt(0)
+            caseRevealRunning = true
+        } else {
+            batchCaseId = null
+        }
         saveGame()
-        render()
+        render(resetScroll = pendingPhone != null)
         toast(if (keep) "Телефон добавлен в коллекцию · +10 XP" else "Телефон продан · +10 XP")
     }
 
@@ -1274,6 +1492,13 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun format(value: Int) = "%,d".format(value).replace(',', ' ')
+
+    private fun caseWord(count: Int) = when {
+        count % 100 in 11..14 -> "кейсов"
+        count % 10 == 1 -> "кейс"
+        count % 10 in 2..4 -> "кейса"
+        else -> "кейсов"
+    }
 
     private fun rarityMark(rarity: String) = when (rarity) {
         "Легендарный" -> "🟠"
