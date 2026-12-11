@@ -28,8 +28,14 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
     private val isXiaomi = phone.model.startsWith("Xiaomi") ||
         phone.model.startsWith("Redmi") || phone.model.startsWith("POCO")
     private val isNothing = phone.model.startsWith("Nothing")
-    private val isFoldable = phone.model.contains("Fold", ignoreCase = true)
-    private val isFlip = phone.model.contains("Flip", ignoreCase = true)
+    private val isFoldable = phone.model.contains("Fold", ignoreCase = true) ||
+        phone.model.contains("Magic V", ignoreCase = true) ||
+        phone.model.contains("X Fold", ignoreCase = true) ||
+        phone.model.contains("Open", ignoreCase = true) ||
+        phone.model.contains("Mate X", ignoreCase = true)
+    private val isFlip = phone.model.contains("Flip", ignoreCase = true) ||
+        phone.model.contains("Razr", ignoreCase = true) ||
+        phone.model.contains("Pocket", ignoreCase = true)
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

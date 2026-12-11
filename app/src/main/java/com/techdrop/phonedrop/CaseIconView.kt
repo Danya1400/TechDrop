@@ -101,29 +101,7 @@ class CaseIconView(
         canvas.drawLine(21f, 42f, 21f, 65f, paint)
         canvas.drawLine(79f, 42f, 79f, 65f, paint)
 
-        paint.color = Color.argb(225, 255, 255, 255)
-        val emblem = seed.hashCode().and(Int.MAX_VALUE) % 3
-        when (emblem) {
-            0 -> {
-                canvas.drawCircle(34f, 54f, 5f, paint)
-                canvas.drawCircle(34f, 54f, 2f, paint.apply { color = accentColor })
-            }
-            1 -> {
-                path.reset()
-                path.moveTo(33f, 48f)
-                path.lineTo(39f, 54f)
-                path.lineTo(33f, 60f)
-                path.lineTo(27f, 54f)
-                path.close()
-                canvas.drawPath(path, paint)
-            }
-            else -> {
-                canvas.drawRoundRect(RectF(29f, 49f, 38f, 59f), 2f, 2f, paint)
-                paint.color = Color.argb(200, 255, 255, 255)
-                canvas.drawLine(31f, 52f, 36f, 52f, paint.apply { strokeWidth = 1.3f })
-                canvas.drawLine(31f, 55f, 35f, 55f, paint)
-            }
-        }
+        drawCaseEmblem(canvas)
 
         paint.color = Color.argb(225, 255, 255, 255)
         canvas.drawCircle(76f, 22f, 1.7f, paint)
@@ -131,6 +109,217 @@ class CaseIconView(
         canvas.drawLine(75f, 16f, 75f, 28f, paint.apply { strokeWidth = 1f })
         canvas.drawLine(69f, 22f, 81f, 22f, paint)
         canvas.restore()
+    }
+
+    private fun drawCaseEmblem(canvas: Canvas) {
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1.7f
+        paint.color = Color.argb(235, 255, 255, 255)
+        when (seed) {
+            "pocket" -> {
+                canvas.drawCircle(31f, 53f, 4f, paint)
+                canvas.drawCircle(37f, 56f, 4f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(31f, 53f, 1.7f, paint)
+                canvas.drawCircle(37f, 56f, 1.7f, paint)
+            }
+            "red-tag" -> {
+                path.reset()
+                path.moveTo(28f, 48f)
+                path.lineTo(40f, 51f)
+                path.lineTo(38f, 61f)
+                path.lineTo(27f, 57f)
+                path.close()
+                canvas.drawPath(path, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(31f, 52f, 1.2f, paint)
+            }
+            "student" -> {
+                canvas.drawRoundRect(RectF(28f, 49f, 40f, 61f), 3f, 3f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawRoundRect(RectF(30f, 53f, 38f, 59f), 2f, 2f, paint)
+                paint.color = Color.WHITE
+                canvas.drawArc(RectF(31f, 46f, 37f, 53f), 180f, 180f, false, paint.apply {
+                    style = Paint.Style.STROKE
+                })
+                paint.style = Paint.Style.FILL
+            }
+            "battery" -> {
+                canvas.drawRoundRect(RectF(28f, 48f, 39f, 61f), 2f, 2f, paint)
+                canvas.drawRect(31f, 46f, 36f, 48f, paint)
+                path.reset()
+                path.moveTo(34f, 50f)
+                path.lineTo(31f, 55f)
+                path.lineTo(34f, 55f)
+                path.lineTo(32f, 59f)
+                path.lineTo(37f, 53f)
+                path.lineTo(34f, 53f)
+                path.close()
+                paint.color = darken(accentColor)
+                canvas.drawPath(path, paint)
+            }
+            "colors" -> {
+                canvas.drawCircle(29f, 52f, 3.2f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(36f, 52f, 3.2f, paint)
+                paint.color = Color.WHITE
+                canvas.drawCircle(33f, 58f, 3.2f, paint)
+            }
+            "first-photo" -> {
+                canvas.drawRoundRect(RectF(27f, 50f, 41f, 60f), 2f, 2f, paint)
+                canvas.drawRoundRect(RectF(30f, 48f, 35f, 51f), 1f, 1f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 55f, 3.2f, paint)
+                paint.color = Color.WHITE
+                canvas.drawCircle(34f, 55f, 1.5f, paint)
+            }
+            "turbo" -> {
+                path.reset()
+                path.moveTo(35f, 47f)
+                path.lineTo(28f, 56f)
+                path.lineTo(33f, 56f)
+                path.lineTo(30f, 62f)
+                path.lineTo(40f, 52f)
+                path.lineTo(35f, 52f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+            "pixel" -> {
+                canvas.drawRect(28f, 49f, 33f, 54f, paint)
+                canvas.drawRect(35f, 49f, 40f, 54f, paint)
+                canvas.drawRect(31f, 56f, 36f, 61f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawRect(35f, 56f, 40f, 61f, paint)
+            }
+            "apple" -> {
+                path.reset()
+                path.moveTo(34f, 51f)
+                path.cubicTo(28f, 47f, 26f, 55f, 30f, 60f)
+                path.cubicTo(33f, 64f, 35f, 59f, 38f, 61f)
+                path.cubicTo(44f, 54f, 39f, 48f, 34f, 51f)
+                path.close()
+                canvas.drawPath(path, paint)
+                path.reset()
+                path.moveTo(34f, 50f)
+                path.cubicTo(34f, 46f, 39f, 46f, 39f, 49f)
+                path.cubicTo(37f, 51f, 35f, 51f, 34f, 50f)
+                canvas.drawPath(path, paint)
+            }
+            "night" -> {
+                canvas.drawCircle(34f, 54f, 7f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(38f, 51f, 6f, paint)
+                paint.color = Color.WHITE
+                canvas.drawCircle(27f, 49f, 1f, paint)
+                canvas.drawCircle(40f, 60f, 1f, paint)
+            }
+            "fold" -> {
+                canvas.drawRoundRect(RectF(27f, 48f, 33f, 61f), 2f, 2f, paint)
+                canvas.drawRoundRect(RectF(35f, 48f, 41f, 61f), 2f, 2f, paint)
+                canvas.drawLine(34f, 49f, 34f, 60f, paint.apply { strokeWidth = 1.2f })
+            }
+            "portrait" -> {
+                canvas.drawCircle(34f, 51f, 3.2f, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawArc(RectF(28f, 53f, 40f, 65f), 200f, 140f, false, paint)
+                paint.style = Paint.Style.FILL
+            }
+            "neon" -> {
+                path.reset()
+                path.moveTo(34f, 47f)
+                path.lineTo(41f, 54f)
+                path.lineTo(34f, 62f)
+                path.lineTo(27f, 54f)
+                path.close()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawPath(path, paint)
+                canvas.drawCircle(34f, 54f, 2f, paint.apply { style = Paint.Style.FILL })
+            }
+            "titanium" -> {
+                path.reset()
+                path.moveTo(34f, 47f)
+                path.lineTo(41f, 54f)
+                path.lineTo(34f, 62f)
+                path.lineTo(27f, 54f)
+                path.close()
+                canvas.drawPath(path, paint)
+                paint.color = darken(accentColor)
+                path.reset()
+                path.moveTo(34f, 49f)
+                path.lineTo(34f, 60f)
+                path.lineTo(39f, 54f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+            "gold" -> {
+                path.reset()
+                path.moveTo(27f, 50f)
+                path.lineTo(30f, 56f)
+                path.lineTo(34f, 50f)
+                path.lineTo(38f, 56f)
+                path.lineTo(41f, 50f)
+                path.lineTo(39f, 61f)
+                path.lineTo(29f, 61f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+            "shield" -> {
+                path.reset()
+                path.moveTo(34f, 47f)
+                path.lineTo(41f, 50f)
+                path.lineTo(40f, 57f)
+                path.lineTo(34f, 63f)
+                path.lineTo(28f, 57f)
+                path.lineTo(27f, 50f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+            "orbit" -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawOval(RectF(26f, 50f, 42f, 58f), paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(34f, 54f, 3.5f, paint)
+            }
+            "lion" -> {
+                canvas.drawCircle(34f, 54f, 7f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 54f, 4.5f, paint)
+                paint.color = Color.WHITE
+                canvas.drawCircle(32f, 53f, 0.8f, paint)
+                canvas.drawCircle(36f, 53f, 0.8f, paint)
+                canvas.drawCircle(34f, 56f, 1.2f, paint)
+            }
+            "black-hole" -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.5f
+                canvas.drawOval(RectF(27f, 51f, 41f, 58f), paint)
+                canvas.drawOval(RectF(30f, 48f, 38f, 61f), paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(34f, 54f, 2.5f, paint)
+            }
+            "techdrop-legend" -> {
+                path.reset()
+                for (point in 0 until 10) {
+                    val angle = Math.PI * point / 5.0 - Math.PI / 2.0
+                    val radius = if (point % 2 == 0) 8f else 3.6f
+                    val x = 34f + kotlin.math.cos(angle).toFloat() * radius
+                    val y = 54f + kotlin.math.sin(angle).toFloat() * radius
+                    if (point == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+            else -> {
+                canvas.drawCircle(34f, 54f, 6f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 54f, 2.5f, paint)
+            }
+        }
+        paint.style = Paint.Style.FILL
     }
 
     private fun darken(color: Int): Int {
