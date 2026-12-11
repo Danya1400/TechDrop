@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -20,7 +21,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
-import android.widget.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -2468,8 +2468,8 @@ class MainActivity : Activity() {
         setHintTextColor(mutedColor)
         setTextColor(Color.WHITE)
         textSize = 14f
-        inputType = inputType
-        singleLine = true
+        this.inputType = inputType
+        setSingleLine(true)
         setPadding(dp(13), dp(11), dp(13), dp(11))
         background = rounded(Color.rgb(37, 35, 43), 12)
     }
