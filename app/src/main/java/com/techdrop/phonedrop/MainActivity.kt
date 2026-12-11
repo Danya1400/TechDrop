@@ -682,7 +682,20 @@ class MainActivity : Activity() {
         label.addView(text("ТВОИ МОНЕТЫ", 12, mutedColor, bold = true))
         label.addView(text("🪙  ${format(balance)}", 25, Color.WHITE, bold = true))
         card.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(text("LVL ${ranks.indexOfLast { xp >= it.second } + 1}", 13, greenColor, bold = true))
+        val levelBadge = text("LVL ${ranks.indexOfLast { xp >= it.second } + 1}", 13, greenColor, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(39, 47, 33), 13)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                balance += 10_000
+                saveGame()
+                render()
+                toast("Секретный бонус: +10 000 монет")
+            }
+        }
+        card.addView(levelBadge, LinearLayout.LayoutParams(-2, dp(48)))
         content.addView(card, marginBottom(20))
     }
 
