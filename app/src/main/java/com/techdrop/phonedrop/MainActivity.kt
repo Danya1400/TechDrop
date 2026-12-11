@@ -1,6 +1,7 @@
 package com.techdrop.phonedrop
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -16,8 +17,10 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -60,7 +63,13 @@ class MainActivity : Activity() {
     private val mutedColor = Color.rgb(153, 151, 162)
     private val accentColor = Color.rgb(160, 96, 254)
     private val greenColor = Color.rgb(171, 255, 67)
-    private val prefs by lazy { getSharedPreferences("phone_drop", MODE_PRIVATE) }
+    private var activeAccountUid: String? = null
+    private val prefs
+        get() = getSharedPreferences(
+            activeAccountUid?.let { "phone_drop_account_$it" } ?: "phone_drop",
+            MODE_PRIVATE
+        )
+    private val accountRepository by lazy { AccountRepository(applicationContext) }
     private val uiHandler = Handler(Looper.getMainLooper())
     private val farmCooldownMs = 30 * 60 * 1000L
     private val dailyBonusCooldownMs = 24 * 60 * 60 * 1000L
@@ -341,7 +350,7 @@ class MainActivity : Activity() {
             Phone("huaweimatex7", "Huawei Mate X7", "Легендарный", 7000, 0),
             Phone("pixel10a", "Google Pixel 10a", "Эпический", 4500, 0)
         )
-        val catalogById = (legacyCases.flatMap { it.phones } + additionalPhones)
+        val catalogById = (legacyCases.flatMap { it.phones } + additionalPhones + archivePhones)
             .associateBy { it.id }
         val redmiNote17 = catalogById.getValue("redminote17").copy(
             rarity = "Обычный",
@@ -392,6 +401,9 @@ class MainActivity : Activity() {
     ): Case {
         require(phoneIds.size == odds.size) { "Phone odds must match the phone list for case $id" }
         require(odds.sum() == 100) { "Phone odds must total 100 for case $id" }
+        require(phoneIds.none { it in upgradeOnlyPhoneIds }) {
+            "Upgrade-only phones cannot be placed in case $id"
+        }
         val phones = phoneIds.zip(odds).map { (phoneId, weight) ->
             requireNotNull(phoneById[phoneId]) { "Unknown phone $phoneId in case $id" }
                 .copy(weight = weight)
@@ -422,6 +434,12 @@ class MainActivity : Activity() {
     private var lastFarmClaimAt = 0L
     private var lastDailyBonusClaimAt = 0L
     private var profileRefreshTask: Runnable? = null
+    private var currentAccount: PlayerAccount? = null
+    private var accountSyncError: String? = null
+    private val accountFriends = mutableListOf<FriendSummary>()
+    private val accountFriendRequests = mutableListOf<FriendRequestSummary>()
+    private val accountIncomingTrades = mutableListOf<TradeOfferSummary>()
+    private var socialDataLoadedForUid: String? = null
     private val allPhones by lazy { phoneCatalog }
     private val ranks = listOf(
         "Бронза" to 0,
@@ -437,8 +455,15 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = backgroundColor
         window.navigationBarColor = backgroundColor
+        activeAccountUid = accountRepository.currentUid
         loadGame()
         render()
+        if (activeAccountUid != null) {
+            accountRepository.fetchCurrentProfile { result ->
+                result.onSuccess(::applyRemoteProfile)
+                    .onFailure { accountSyncError = it.localizedMessage ?: "Не удалось загрузить облачное сохранение." }
+            }
+        }
         if (hasUnresolvedDrops()) {
             window.decorView.post { showRestoredBatchResults() }
         }
@@ -450,6 +475,9 @@ class MainActivity : Activity() {
     }
 
     private fun loadGame() {
+        inventory.clear()
+        batchDrops.clear()
+        discoveredPhoneIds.clear()
         balance = prefs.getInt("balance", 1500)
         xp = prefs.getInt("xp", 0)
         lastFarmClaimAt = prefs.getLong("lastFarmClaimAt", 0L)
@@ -516,6 +544,100 @@ class MainActivity : Activity() {
             }.toString())
             .putString("batchCaseId", batchCaseId.takeIf { unresolvedDrops.isNotEmpty() }.orEmpty())
             .apply()
+        if (currentAccount != null) {
+            accountRepository.syncGame(
+                cloudGameSnapshot(),
+                onFailure = { error ->
+                    accountSyncError = error.localizedMessage ?: "Не удалось синхронизировать прогресс."
+                },
+                onSuccess = { accountSyncError = null }
+            )
+        }
+    }
+
+    private fun cloudGameSnapshot(): Map<String, Any> = mapOf(
+        "balance" to balance,
+        "xp" to xp,
+        "lastFarmClaimAt" to lastFarmClaimAt,
+        "lastDailyBonusClaimAt" to lastDailyBonusClaimAt,
+        "inventory" to inventory.toMap(),
+        "discoveredPhones" to discoveredPhoneIds.toList(),
+        "pendingCaseDrops" to batchDrops.map { drop ->
+            mapOf("phoneId" to drop.phone.id, "resolved" to drop.resolved)
+        },
+        "batchCaseId" to batchCaseId.orEmpty()
+    )
+
+    private fun applyRemoteProfile(profile: RemoteProfile) {
+        if (profile.account.uid != accountRepository.currentUid) return
+        if (currentAccount?.uid != profile.account.uid) {
+            accountFriends.clear()
+            accountFriendRequests.clear()
+            accountIncomingTrades.clear()
+            socialDataLoadedForUid = null
+        }
+        if (activeAccountUid != profile.account.uid) {
+            activeAccountUid = profile.account.uid
+            contractSelection.clear()
+            selectedUpgradeSourceId = null
+            selectedUpgradeTargetId = null
+            selectedUpgradeMultiplier = null
+            loadGame()
+        }
+        currentAccount = profile.account
+        accountSyncError = null
+        if (profile.game.isNotEmpty()) {
+            storeRemoteGame(profile.game)
+            loadGame()
+        } else {
+            saveGame()
+        }
+        if (selectedScreen == "account") render()
+    }
+
+    private fun storeRemoteGame(game: Map<String, Any>) {
+        val savedInventory = JSONObject()
+        val inventoryData = game["inventory"] as? Map<*, *> ?: emptyMap<Any, Any>()
+        inventoryData.forEach { (id, count) ->
+            if (id is String && count is Number && count.toInt() > 0) {
+                savedInventory.put(id, count.toInt())
+            }
+        }
+        val discoveries = JSONArray()
+        (game["discoveredPhones"] as? List<*>)?.filterIsInstance<String>()?.forEach(discoveries::put)
+        val drops = JSONArray()
+        (game["pendingCaseDrops"] as? List<*>)?.forEach { value ->
+            val item = value as? Map<*, *> ?: return@forEach
+            val phoneId = item["phoneId"] as? String ?: return@forEach
+            drops.put(JSONObject()
+                .put("phoneId", phoneId)
+                .put("resolved", item["resolved"] as? Boolean ?: false))
+        }
+        prefs.edit()
+            .putInt("balance", (game["balance"] as? Number)?.toInt() ?: 1500)
+            .putInt("xp", (game["xp"] as? Number)?.toInt() ?: 0)
+            .putLong("lastFarmClaimAt", (game["lastFarmClaimAt"] as? Number)?.toLong() ?: 0L)
+            .putLong("lastDailyBonusClaimAt", (game["lastDailyBonusClaimAt"] as? Number)?.toLong() ?: 0L)
+            .putString("inventory", savedInventory.toString())
+            .putString("discoveredPhones", discoveries.toString())
+            .putString("pendingCaseDrops", drops.toString())
+            .putString("batchCaseId", game["batchCaseId"] as? String ?: "")
+            .apply()
+    }
+
+    private fun signOutAccount() {
+        accountRepository.signOut()
+        currentAccount = null
+        activeAccountUid = null
+        accountSyncError = null
+        accountFriends.clear()
+        accountFriendRequests.clear()
+        accountIncomingTrades.clear()
+        socialDataLoadedForUid = null
+        selectedScreen = "account"
+        loadGame()
+        render(resetScroll = true)
+        toast("Ты вышел из аккаунта. Локальный прогресс сохранён.")
     }
 
     private fun render(resetScroll: Boolean = false) {
@@ -547,6 +669,7 @@ class MainActivity : Activity() {
             "contract" -> addContractScreen()
             "profile" -> addProfileScreen()
             "collection" -> addCollectionScreen()
+            "account" -> addAccountScreen()
             else -> addCasesScreen()
         }
     }
@@ -594,6 +717,7 @@ class MainActivity : Activity() {
             "upgrade" to "Апгрейд",
             "contract" to "Контракт",
             "profile" to "Профиль",
+            "account" to "Аккаунт",
             "collection" to "Каталог"
         )
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -686,14 +810,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = rounded(Color.rgb(39, 47, 33), 13)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                balance += 10_000
-                saveGame()
-                render()
-                toast("Секретный бонус: +10 000 монет")
-            }
         }
         card.addView(levelBadge, LinearLayout.LayoutParams(-2, dp(48)))
         content.addView(card, marginBottom(20))
@@ -1681,7 +1797,9 @@ class MainActivity : Activity() {
             })
         }
         info.addView(progress, marginBottom(10))
-        val possibleResults = allPhones.filter { it.price <= selectedValue }
+        val possibleResults = allPhones.filter {
+            it.id !in upgradeOnlyPhoneIds && it.price <= selectedValue
+        }
         val resultSummary = when {
             selectedCount < 2 -> "Добавь ещё ${2 - selectedCount} телефон${if (selectedCount == 0) "а" else ""} — от двух начинается контракт."
             possibleResults.isEmpty() -> "Для этой суммы пока нет доступного результата."
@@ -1808,7 +1926,9 @@ class MainActivity : Activity() {
             val phone = allPhones.first { it.id == id }
             phone.price * count
         }
-        val possibleResults = allPhones.filter { it.price <= selectedValue }
+        val possibleResults = allPhones.filter {
+            it.id !in upgradeOnlyPhoneIds && it.price <= selectedValue
+        }
         val totalWeight = possibleResults.sumOf { it.price.toLong() }
         if (totalWeight <= 0L) {
             toast("Для этой суммы нет результата")
@@ -1872,13 +1992,516 @@ class MainActivity : Activity() {
 
         addFarmingCard()
 
+    }
+
+    private fun addSecretCollectionValue() {
         val totalValue = ownedPhones().sumOf { (phone, count) -> phone.price * count }
-        val stats = panel().apply {
+        val card = panel().apply {
             background = gradient(intArrayOf(Color.rgb(38, 42, 34), cardColor), 18)
         }
-        stats.addView(text("СТОИМОСТЬ КОЛЛЕКЦИИ", 11, mutedColor, bold = true, bottom = 6))
-        stats.addView(text("${format(totalValue)} 🪙", 22, Color.WHITE, bold = true))
-        content.addView(stats)
+        card.addView(text("СТОИМОСТЬ КОЛЛЕКЦИИ", 11, mutedColor, bold = true, bottom = 6).apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { claimSecretCoins() }
+        })
+        card.addView(text("${format(totalValue)} 🪙", 22, Color.WHITE, bold = true))
+        content.addView(card, marginBottom(12))
+    }
+
+    private fun claimSecretCoins() {
+        balance += 10_000
+        saveGame()
+        render()
+        toast("Секретный бонус: +10 000 монет")
+    }
+
+    private fun addAccountScreen() {
+        addSectionTitle("АККАУНТ И ДРУЗЬЯ")
+        addSecretCollectionValue()
+        val setupError = accountRepository.configurationError
+        if (setupError != null) {
+            val setup = panel().apply {
+                background = gradient(intArrayOf(Color.rgb(65, 47, 42), cardColor), 18)
+            }
+            setup.addView(text("ПОДКЛЮЧИ FIREBASE", 14, Color.WHITE, bold = true, bottom = 5))
+            setup.addView(text(setupError, 12, mutedColor, bottom = 8))
+            setup.addView(text(
+                "В Firebase Console включи Email/Password, Firestore и разверни Cloud Functions из папки functions.",
+                11, Color.rgb(237, 191, 157)
+            ))
+            content.addView(setup, marginBottom(12))
+        }
+
+        val account = currentAccount
+        if (account == null) {
+            addAccountAuthForm(setupError == null)
+            return
+        }
+        addSignedInAccount(account)
+        loadAccountSocialData(account.uid)
+    }
+
+    private fun addAccountAuthForm(isConfigured: Boolean) {
+        val form = panel().apply {
+            background = gradient(intArrayOf(Color.rgb(48, 39, 61), cardColor), 20)
+        }
+        form.addView(text("ВХОД В TECHDROP", 16, Color.WHITE, bold = true, bottom = 5))
+        form.addView(text("Прогресс привяжется к аккаунту и будет доступен после обновлений и входа на другом устройстве.", 12, mutedColor, bottom = 12))
+
+        val nameInput = accountInput("Имя игрока")
+        val emailInput = accountInput("Email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val passwordInput = accountInput("Пароль", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        form.addView(nameInput, accountInputLayout())
+        form.addView(emailInput, accountInputLayout())
+        form.addView(passwordInput, accountInputLayout(bottom = 10))
+
+        val signIn = accountButton("ВОЙТИ", accentColor) {
+            val email = emailInput.text.toString().trim()
+            val password = passwordInput.text.toString()
+            if (email.isBlank() || password.isBlank()) {
+                toast("Введи email и пароль")
+            } else {
+                accountRepository.signIn(email, password) { result ->
+                    result.onSuccess {
+                        socialDataLoadedForUid = null
+                        applyRemoteProfile(it)
+                        toast("Вход выполнен · ${it.account.displayName}")
+                    }.onFailure(::showAccountError)
+                }
+            }
+        }
+        signIn.isEnabled = isConfigured
+        form.addView(signIn, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(8)
+        })
+
+        val signUp = accountButton("СОЗДАТЬ АККАУНТ", greenColor) {
+            val name = nameInput.text.toString().trim()
+            val email = emailInput.text.toString().trim()
+            val password = passwordInput.text.toString()
+            if (name.length !in 2..24) {
+                toast("Имя должно содержать от 2 до 24 символов")
+            } else if (email.isBlank() || !email.contains('@')) {
+                toast("Введи корректный email")
+            } else if (password.length < 6) {
+                toast("Пароль должен содержать не менее 6 символов")
+            } else {
+                accountRepository.signUp(email, password, name, cloudGameSnapshot()) { result ->
+                    result.onSuccess {
+                        socialDataLoadedForUid = null
+                        applyRemoteProfile(it)
+                        toast("Аккаунт создан · прогресс сохранён в облаке")
+                    }.onFailure(::showAccountError)
+                }
+            }
+        }
+        signUp.isEnabled = isConfigured
+        form.addView(signUp, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(8)
+        })
+
+        val resetPassword = TextView(this).apply {
+            text = "Забыл пароль? Отправить ссылку на email"
+            textSize = 12f
+            setTextColor(Color.rgb(207, 183, 255))
+            setPadding(0, dp(10), 0, dp(4))
+            setOnClickListener {
+                val email = emailInput.text.toString().trim()
+                if (email.isBlank() || !email.contains('@')) {
+                    toast("Сначала введи email")
+                } else {
+                    accountRepository.sendPasswordReset(email) { result ->
+                        result.onSuccess { toast("Ссылка для сброса пароля отправлена на email") }
+                            .onFailure(::showAccountError)
+                    }
+                }
+            }
+        }
+        form.addView(resetPassword)
+        content.addView(form, marginBottom(12))
+        addText("Локальная копия прогресса сохраняется на устройстве даже без сети.", 11, mutedColor)
+    }
+
+    private fun addSignedInAccount(account: PlayerAccount) {
+        val card = panel().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = gradient(intArrayOf(Color.rgb(56, 44, 71), cardColor), 18)
+        }
+        val avatar = allPhones.firstOrNull { it.id == account.avatarPhoneId }
+            ?: allPhones.maxByOrNull { it.price }
+        if (avatar != null) {
+            card.addView(PhoneIllustrationView(this, avatar), LinearLayout.LayoutParams(dp(68), dp(102)).apply {
+                marginEnd = dp(12)
+            })
+        }
+        val details = vertical()
+        details.addView(text(account.displayName, 19, Color.WHITE, bold = true, bottom = 3))
+        details.addView(text(account.email, 11, mutedColor, bottom = 7))
+        details.addView(text(
+            if (accountSyncError == null) "● ОБЛАЧНОЕ СОХРАНЕНИЕ ВКЛЮЧЕНО" else "● ОШИБКА СИНХРОНИЗАЦИИ",
+            9,
+            if (accountSyncError == null) greenColor else Color.rgb(255, 142, 125),
+            bold = true
+        ))
+        accountSyncError?.let { details.addView(text(it, 10, Color.rgb(255, 174, 158), top = 4)) }
+        card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(card, marginBottom(8))
+
+        val profileActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        profileActions.addView(
+            accountButton("ИМЯ", Color.rgb(56, 49, 67)) { promptAccountName(account) },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) }
+        )
+        profileActions.addView(
+            accountButton("АВАТАР", Color.rgb(56, 49, 67)) { chooseAccountAvatar(account) },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                marginStart = dp(5)
+                marginEnd = dp(5)
+            }
+        )
+        profileActions.addView(
+            accountButton("ВЫЙТИ", Color.rgb(76, 48, 49)) { signOutAccount() },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) }
+        )
+        content.addView(profileActions, marginBottom(14))
+
+        if (accountFriends.isEmpty()) {
+            val empty = panel()
+            empty.addView(text("ДРУЗЬЯ", 12, Color.WHITE, bold = true, bottom = 4))
+            empty.addView(text("Добавляй друзей по email и отправляй им телефоны, предложения обмена или продажи за игровые монеты.", 11, mutedColor, bottom = 8))
+            empty.addView(accountButton("ДОБАВИТЬ ДРУГА ПО EMAIL", accentColor) { promptFriendEmail() })
+            content.addView(empty, marginBottom(10))
+        } else {
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(text("ДРУЗЬЯ · ${accountFriends.size}", 12, mutedColor, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(accountButton("＋ ДОБАВИТЬ", accentColor) { promptFriendEmail() }, LinearLayout.LayoutParams(-2, dp(38)))
+            content.addView(titleRow, marginBottom(6))
+            accountFriends.forEach { friend -> addFriendRow(friend) }
+        }
+
+        if (accountFriendRequests.isNotEmpty()) {
+            addSectionTitle("ЗАПРОСЫ В ДРУЗЬЯ · ${accountFriendRequests.size}")
+            accountFriendRequests.forEach { request ->
+                val row = panel().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                row.addView(text(request.displayName, 13, Color.WHITE, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(accountButton("ПРИНЯТЬ", greenColor) {
+                    accountRepository.respondToFriendRequest(request.uid, true) { result ->
+                        result.onSuccess { refreshSocialData() }.onFailure(::showAccountError)
+                    }
+                }, LinearLayout.LayoutParams(dp(92), dp(38)).apply { marginStart = dp(5) })
+                row.addView(accountButton("ОТКЛОНИТЬ", Color.rgb(76, 48, 49)) {
+                    accountRepository.respondToFriendRequest(request.uid, false) { result ->
+                        result.onSuccess { refreshSocialData() }.onFailure(::showAccountError)
+                    }
+                }, LinearLayout.LayoutParams(dp(96), dp(38)).apply { marginStart = dp(5) })
+                content.addView(row, marginBottom(6))
+            }
+        }
+
+        if (accountIncomingTrades.isNotEmpty()) {
+            addSectionTitle("ПРЕДЛОЖЕНИЯ · ${accountIncomingTrades.size}")
+            accountIncomingTrades.forEach { offer -> addIncomingTradeRow(offer) }
+        }
+        content.addView(accountButton("ОБНОВИТЬ ДРУЗЕЙ И ПРЕДЛОЖЕНИЯ", Color.rgb(47, 44, 54)) {
+            refreshSocialData()
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            topMargin = dp(8)
+        })
+    }
+
+    private fun loadAccountSocialData(uid: String) {
+        if (socialDataLoadedForUid == uid) return
+        socialDataLoadedForUid = uid
+        accountRepository.loadFriends { result ->
+            if (currentAccount?.uid != uid) return@loadFriends
+            result.onSuccess {
+                accountFriends.clear()
+                accountFriends.addAll(it)
+                if (selectedScreen == "account") render()
+            }.onFailure { accountSyncError = it.localizedMessage ?: "Не удалось загрузить друзей." }
+        }
+        accountRepository.loadFriendRequests { result ->
+            if (currentAccount?.uid != uid) return@loadFriendRequests
+            result.onSuccess {
+                accountFriendRequests.clear()
+                accountFriendRequests.addAll(it)
+                if (selectedScreen == "account") render()
+            }.onFailure { accountSyncError = it.localizedMessage ?: "Не удалось загрузить запросы." }
+        }
+        accountRepository.loadIncomingTrades { result ->
+            if (currentAccount?.uid != uid) return@loadIncomingTrades
+            result.onSuccess {
+                accountIncomingTrades.clear()
+                accountIncomingTrades.addAll(it)
+                if (selectedScreen == "account") render()
+            }.onFailure { accountSyncError = it.localizedMessage ?: "Не удалось загрузить предложения." }
+        }
+    }
+
+    private fun refreshSocialData() {
+        socialDataLoadedForUid = null
+        accountFriends.clear()
+        accountFriendRequests.clear()
+        accountIncomingTrades.clear()
+        render()
+    }
+
+    private fun addFriendRow(friend: FriendSummary) {
+        val row = panel().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val avatar = allPhones.firstOrNull { it.id == friend.avatarPhoneId }
+        if (avatar != null) {
+            row.addView(PhoneIllustrationView(this, avatar), LinearLayout.LayoutParams(dp(34), dp(50)).apply {
+                marginEnd = dp(7)
+            })
+        }
+        row.addView(text(friend.displayName, 13, Color.WHITE, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(accountButton("ДЕЙСТВИЯ", accentColor) { showFriendActions(friend) }, LinearLayout.LayoutParams(dp(104), dp(40)))
+        content.addView(row, marginBottom(7))
+    }
+
+    private fun addIncomingTradeRow(offer: TradeOfferSummary) {
+        val row = panel()
+        row.addView(text("ОТ ${offer.fromName}", 11, Color.rgb(215, 195, 255), bold = true, bottom = 4))
+        row.addView(text(
+            "${describePhones(offer.offeredPhones)}\nЗа: ${describePhones(offer.requestedPhones)}${if (offer.requestedCoins > 0) " + ${format(offer.requestedCoins)} 🪙" else ""}",
+            12, Color.WHITE, bottom = 8
+        ))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(accountButton("ПРИНЯТЬ", greenColor) {
+            accountRepository.acceptTrade(offer.id) { result ->
+                result.onSuccess {
+                    accountIncomingTrades.removeAll { item -> item.id == offer.id }
+                    applyRemoteProfile(it)
+                    refreshSocialData()
+                    toast("Обмен завершён")
+                }.onFailure(::showAccountError)
+            }
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        actions.addView(accountButton("ОТКЛОНИТЬ", Color.rgb(76, 48, 49)) {
+            accountRepository.closeTrade(offer.id) { result ->
+                result.onSuccess { refreshSocialData() }.onFailure(::showAccountError)
+            }
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
+        row.addView(actions)
+        content.addView(row, marginBottom(8))
+    }
+
+    private fun showFriendActions(friend: FriendSummary) {
+        AlertDialog.Builder(this)
+            .setTitle(friend.displayName)
+            .setItems(arrayOf("Подарить телефон", "Продать за монеты", "Обменять телефоны")) { _, choice ->
+                when (choice) {
+                    0 -> choosePhoneForFriend(friend, TradeAction.GIFT)
+                    1 -> choosePhoneForFriend(friend, TradeAction.SELL)
+                    2 -> choosePhoneForFriend(friend, TradeAction.EXCHANGE)
+                }
+            }
+            .show()
+    }
+
+    private enum class TradeAction { GIFT, SELL, EXCHANGE }
+
+    private fun choosePhoneForFriend(friend: FriendSummary, action: TradeAction) {
+        val owned = ownedPhones()
+        if (owned.isEmpty()) {
+            toast("В коллекции пока нет телефонов для передачи")
+            return
+        }
+        val labels = owned.map { (phone, count) ->
+            "${phone.model} ×$count · ${format(phone.price)} 🪙"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Выбери телефон")
+            .setItems(labels) { _, index ->
+                val phone = owned[index].first
+                when (action) {
+                    TradeAction.GIFT -> sendTradeOffer(friend, phone, emptyMap(), 0)
+                    TradeAction.SELL -> promptSalePrice(friend, phone)
+                    TradeAction.EXCHANGE -> chooseRequestedPhone(friend, phone)
+                }
+            }
+            .show()
+    }
+
+    private fun promptSalePrice(friend: FriendSummary, phone: Phone) {
+        val input = accountInput("Цена в игровых монетах", InputType.TYPE_CLASS_NUMBER)
+        AlertDialog.Builder(this)
+            .setTitle("Продать ${phone.model}")
+            .setMessage("Это продажа другу за монеты внутри игры. Реальные платежи не используются.")
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Отправить предложение") { _, _ ->
+                val coins = input.text.toString().toIntOrNull()
+                if (coins == null || coins <= 0) {
+                    toast("Укажи цену больше нуля")
+                } else {
+                    sendTradeOffer(friend, phone, emptyMap(), coins)
+                }
+            }
+            .show()
+    }
+
+    private fun chooseRequestedPhone(friend: FriendSummary, offeredPhone: Phone) {
+        accountRepository.getFriendGame(friend.uid) { result ->
+            result.onSuccess { game ->
+                val inventory = (game["inventory"] as? Map<*, *>)
+                    ?.mapNotNull { (id, count) ->
+                        val phoneId = id as? String ?: return@mapNotNull null
+                        val amount = (count as? Number)?.toInt() ?: return@mapNotNull null
+                        val phone = allPhones.firstOrNull { it.id == phoneId } ?: return@mapNotNull null
+                        if (amount > 0) phone to amount else null
+                    }
+                    .orEmpty()
+                if (inventory.isEmpty()) {
+                    toast("У друга нет телефонов для обмена")
+                    return@onSuccess
+                }
+                val labels = inventory.map { (phone, count) ->
+                    "${phone.model} ×$count · ${format(phone.price)} 🪙"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("Что попросить у друга?")
+                    .setItems(labels) { _, index ->
+                        val requested = inventory[index].first
+                        sendTradeOffer(friend, offeredPhone, mapOf(requested.id to 1), 0)
+                    }
+                    .show()
+            }.onFailure(::showAccountError)
+        }
+    }
+
+    private fun sendTradeOffer(
+        friend: FriendSummary,
+        offeredPhone: Phone,
+        requestedPhones: Map<String, Int>,
+        requestedCoins: Int
+    ) {
+        accountRepository.createTradeOffer(
+            friend.uid,
+            mapOf(offeredPhone.id to 1),
+            requestedPhones,
+            requestedCoins
+        ) { result ->
+            result.onSuccess {
+                toast("Предложение отправлено ${friend.displayName}")
+                refreshSocialData()
+            }.onFailure(::showAccountError)
+        }
+    }
+
+    private fun promptFriendEmail() {
+        val input = accountInput("Email друга", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        AlertDialog.Builder(this)
+            .setTitle("Добавить друга")
+            .setMessage("Запрос будет отправлен на email, привязанный к аккаунту TechDrop.")
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Отправить запрос") { _, _ ->
+                val email = input.text.toString().trim()
+                if (!email.contains('@')) {
+                    toast("Введи корректный email")
+                } else {
+                    accountRepository.sendFriendRequest(email) { result ->
+                        result.onSuccess { toast("Запрос в друзья отправлен") }
+                            .onFailure(::showAccountError)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun promptAccountName(account: PlayerAccount) {
+        val input = accountInput("Имя игрока").apply { setText(account.displayName) }
+        AlertDialog.Builder(this)
+            .setTitle("Имя игрока")
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.length !in 2..24) {
+                    toast("Имя должно содержать от 2 до 24 символов")
+                } else {
+                    updateAccountProfile(name, account.avatarPhoneId)
+                }
+            }
+            .show()
+    }
+
+    private fun chooseAccountAvatar(account: PlayerAccount) {
+        val phones = allPhones
+            .filter { it.id in discoveredPhoneIds }
+            .sortedByDescending { it.price }
+        if (phones.isEmpty()) {
+            toast("Сначала найди телефон — его можно будет поставить на аватар")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Выбери телефон-аватар")
+            .setItems(phones.map { "${it.model} · ${it.rarity}" }.toTypedArray()) { _, index ->
+                updateAccountProfile(account.displayName, phones[index].id)
+            }
+            .show()
+    }
+
+    private fun updateAccountProfile(name: String, avatarPhoneId: String) {
+        accountRepository.updateProfile(name, avatarPhoneId) { result ->
+            result.onSuccess {
+                currentAccount = currentAccount?.copy(displayName = name, avatarPhoneId = avatarPhoneId)
+                accountSyncError = null
+                render()
+            }.onFailure(::showAccountError)
+        }
+    }
+
+    private fun accountInput(
+        hintText: String,
+        inputType: Int = InputType.TYPE_CLASS_TEXT
+    ) = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(mutedColor)
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        inputType = inputType
+        singleLine = true
+        setPadding(dp(13), dp(11), dp(13), dp(11))
+        background = rounded(Color.rgb(37, 35, 43), 12)
+    }
+
+    private fun accountInputLayout(bottom: Int = 7) = LinearLayout.LayoutParams(-1, dp(48)).apply {
+        bottomMargin = dp(bottom)
+    }
+
+    private fun accountButton(
+        label: String,
+        color: Int,
+        onClick: () -> Unit
+    ) = Button(this).apply {
+        text = label
+        textSize = 11f
+        isAllCaps = false
+        setTextColor(if (color == greenColor) Color.rgb(26, 29, 22) else Color.WHITE)
+        background = rounded(color, 12)
+        stateListAnimator = null
+        setOnClickListener { onClick() }
+    }
+
+    private fun describePhones(phones: Map<String, Int>): String =
+        if (phones.isEmpty()) "ничего" else phones.entries.joinToString { (id, count) ->
+            val model = allPhones.firstOrNull { it.id == id }?.model ?: "Неизвестная модель"
+            "$model ×$count"
+        }
+
+    private fun showAccountError(error: Throwable) {
+        accountSyncError = error.localizedMessage ?: "Операция с аккаунтом не удалась."
+        toast(accountSyncError ?: "Операция с аккаунтом не удалась.")
+        if (selectedScreen == "account") render()
     }
 
     private fun addFarmingCard() {
@@ -2150,6 +2773,20 @@ class MainActivity : Activity() {
             model.startsWith("nubia") -> "nubia"
             model.startsWith("OPPO") -> "OPPO"
             model.startsWith("vivo") -> "vivo"
+            model.startsWith("LG") -> "LG"
+            model.startsWith("HTC") -> "HTC"
+            model.startsWith("ASUS") -> "ASUS"
+            model.startsWith("Meizu") -> "Meizu"
+            model.startsWith("ZTE") -> "ZTE"
+            model.startsWith("BlackBerry") -> "BlackBerry"
+            model.startsWith("Fairphone") -> "Fairphone"
+            model.startsWith("Alcatel") -> "Alcatel"
+            model.startsWith("Micromax") -> "Micromax"
+            model.startsWith("Lava") -> "Lava"
+            model.startsWith("Sharp") -> "Sharp"
+            model.startsWith("Panasonic") -> "Panasonic"
+            model.startsWith("LeEco") -> "LeEco"
+            model.startsWith("Lenovo") -> "Lenovo"
             else -> "Другие"
         }
     }
@@ -2160,6 +2797,7 @@ class MainActivity : Activity() {
             model.startsWith("Samsung Galaxy Z Flip") -> "Galaxy Z Flip"
             model.startsWith("Samsung Galaxy Z Fold") -> "Galaxy Z Fold"
             model.startsWith("Samsung Galaxy Z") -> "Galaxy Z"
+            model.startsWith("Samsung Galaxy Note") -> "Galaxy Note"
             model.startsWith("Samsung Galaxy S") -> "Galaxy S"
             model.startsWith("Samsung Galaxy M") -> "Galaxy M"
             model.startsWith("Samsung Galaxy A") -> "Galaxy A"
@@ -2175,6 +2813,8 @@ class MainActivity : Activity() {
             model.startsWith("POCO C") -> "POCO C"
             model.startsWith("POCO M") -> "POCO M"
             model.startsWith("Xiaomi MIX Flip") -> "MIX Flip"
+            model.startsWith("Redmi K") -> "Redmi K"
+            model.startsWith("Xiaomi Mi") -> "Mi"
             model.startsWith("Xiaomi") -> "Xiaomi"
             model.startsWith("Motorola Razr") -> "Razr"
             model.startsWith("Motorola Edge") -> "Edge"
@@ -2193,7 +2833,10 @@ class MainActivity : Activity() {
             model.startsWith("Infinix") -> "Infinix"
             model.startsWith("TECNO Spark") -> "Spark"
             model.startsWith("Nokia G") -> "Nokia G"
+            model.startsWith("Nokia C") -> "Nokia C"
+            model.startsWith("Nokia ") -> "Nokia number series"
             model.startsWith("Nokia") -> "Nokia"
+            model.startsWith("Sony Xperia") -> "Xperia"
             model.startsWith("Nothing Phone") -> "Nothing Phone"
             model.startsWith("Huawei Mate X") -> "Mate X"
             model.startsWith("Huawei Mate") -> "Mate"
