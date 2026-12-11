@@ -213,8 +213,8 @@ class AccountRepository(context: Context) {
             "create_trade_offer",
             JSONObject()
                 .put("p_friend_uid", friendUid)
-                .put("p_offered_phones", offeredPhones.toJsonObject())
-                .put("p_requested_phones", requestedPhones.toJsonObject())
+                .put("p_offered_phones", offeredPhones.toJsonIntMap())
+                .put("p_requested_phones", requestedPhones.toJsonIntMap())
                 .put("p_requested_coins", requestedCoins)
         )
         Unit
@@ -453,7 +453,7 @@ class AccountRepository(context: Context) {
         forEach { (key, value) -> put(key, value.toJsonValue()) }
     }
 
-    private fun Map<String, Int>.toJsonObject(): JSONObject = JSONObject().apply {
+    private fun Map<String, Int>.toJsonIntMap(): JSONObject = JSONObject().apply {
         forEach { (key, value) -> put(key, value) }
     }
 
