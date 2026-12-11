@@ -6,6 +6,8 @@ functions/lib/
 firebase-debug.log
 firebase-debug.*.log
 local.properties
+*.jks
+*.keystore
 .idea/
 *.iml
 .DS_Store

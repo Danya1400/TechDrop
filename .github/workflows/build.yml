@@ -41,6 +41,32 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Prepare persistent APK signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] && [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::Pull-request APK uses the temporary debug signing key."
+            exit 0
+          fi
+
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || \
+             [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD repository secrets."
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/techdrop-signing.jks"
+          {
+            printf 'ANDROID_KEYSTORE_PATH=%s\n' "$RUNNER_TEMP/techdrop-signing.jks"
+            printf 'ANDROID_KEYSTORE_PASSWORD=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'ANDROID_KEY_ALIAS=%s\n' "$KEY_ALIAS"
+            printf 'ANDROID_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 

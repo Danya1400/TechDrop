@@ -52,6 +52,46 @@ Cloud Functions нужны для безопасной обработки зап
 биллингом для развёртывания функций. Не удаляй данные приложения при установке
 обновления; вход в тот же аккаунт восстанавливает облачное сохранение.
 
+## Подпись APK и обновление
+
+GitHub Actions подписывает debug APK постоянным ключом, чтобы Android разрешал
+устанавливать следующие сборки поверх предыдущих. Создай ключ один раз на
+безопасном компьютере:
+
+```bash
+keytool -genkeypair -v -keystore techdrop-signing.jks -alias techdrop \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 techdrop-signing.jks
+```
+
+В GitHub открой **Settings → Secrets and variables → Actions** и добавь секреты
+`ANDROID_KEYSTORE_BASE64` (вывод `base64`), `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` (`techdrop`) и `ANDROID_KEY_PASSWORD`. Не добавляй файл
+`.jks` в репозиторий и сохрани резервную копию ключа: без него нельзя подписывать
+совместимые обновления. После настройки новый APK появится в артефактах Actions.
+
+Уже установленная версия из GitHub Actions подписана временным ключом старого
+запуска, поэтому новый постоянный ключ не сможет обновить её напрямую. Чтобы
+сохранить локальный прогресс, подключи устройство с включённой USB-отладкой и
+перед удалением приложения сохрани SharedPreferences:
+
+```bash
+adb shell am force-stop com.techdrop.phonedrop
+adb exec-out run-as com.techdrop.phonedrop tar -cf - shared_prefs > techdrop-data.tar
+```
+
+После настройки секретов и получения нового APK удали старую версию, установи
+новую и восстанови сохранение:
+
+```bash
+adb uninstall com.techdrop.phonedrop
+adb install app-debug.apk
+adb shell run-as com.techdrop.phonedrop tar -xf - < techdrop-data.tar
+```
+
+`run-as` работает для debug APK. Не удаляй резервный `techdrop-data.tar`, пока не
+проверишь игру и прогресс после восстановления.
+
 ## Запуск
 
 Открой папку проекта в Android Studio и дождись синхронизации Gradle. Для сборки
