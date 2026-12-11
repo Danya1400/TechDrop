@@ -12,12 +12,14 @@ import kotlin.math.min
 
 class PhoneIllustrationView(context: Context, private val phone: Phone) : View(context) {
     private val colors = intArrayOf(
-        Color.rgb(126, 91, 220),
-        Color.rgb(48, 147, 177),
-        Color.rgb(210, 105, 126),
-        Color.rgb(77, 158, 125),
-        Color.rgb(206, 145, 72),
-        Color.rgb(91, 116, 190)
+        Color.rgb(113, 120, 132),
+        Color.rgb(69, 82, 102),
+        Color.rgb(174, 178, 181),
+        Color.rgb(112, 137, 130),
+        Color.rgb(171, 146, 132),
+        Color.rgb(91, 112, 145),
+        Color.rgb(154, 126, 146),
+        Color.rgb(193, 184, 164)
     )
     private val shellColor = colors[(phone.id.hashCode() and Int.MAX_VALUE) % colors.size]
     private val isApple = phone.model.startsWith("iPhone")
@@ -52,10 +54,13 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
     )
     private val screenGradient = LinearGradient(
         -24f, -58f, 24f, 58f,
-        intArrayOf(Color.rgb(41, 47, 76), shellColor, Color.rgb(28, 23, 45)),
+        intArrayOf(Color.rgb(27, 35, 54), Color.rgb(68, 87, 118), Color.rgb(31, 31, 43)),
         null,
         Shader.TileMode.CLAMP
     )
+    private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(28, 255, 255, 255)
+    }
 
     init {
         contentDescription = phone.model
@@ -72,6 +77,10 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
         fillPaint.color = Color.argb(35, Color.red(shellColor), Color.green(shellColor), Color.blue(shellColor))
         canvas.drawCircle(50f, 76f, 48f, fillPaint)
+        fillPaint.color = Color.argb(48, 0, 0, 0)
+        fillPaint.setShadowLayer(10f, 0f, 7f, Color.argb(85, 0, 0, 0))
+        canvas.drawRoundRect(RectF(12f, 12f, 78f, 139f), 16f, 16f, fillPaint)
+        fillPaint.clearShadowLayer()
 
         drawBackPhone(canvas)
         drawFrontPhone(canvas)
@@ -90,6 +99,8 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         fillPaint.shader = backGradient
         canvas.drawRoundRect(RectF(-halfWidth + 2f, -53f, halfWidth - 2f, 53f), 9f, 9f, fillPaint)
         fillPaint.shader = null
+        fillPaint.color = Color.argb(42, 255, 255, 255)
+        canvas.drawRoundRect(RectF(-halfWidth + 3f, -51f, halfWidth - 3f, -48f), 2f, 2f, fillPaint)
         drawCameraSystem(canvas)
         if (isFoldable) {
             strokePaint.color = Color.argb(105, 255, 255, 255)
@@ -100,7 +111,15 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         }
         strokePaint.color = Color.argb(120, 255, 255, 255)
         canvas.drawRoundRect(RectF(-halfWidth + 2f, -53f, halfWidth - 2f, 53f), 9f, 9f, strokePaint)
+        drawSideButtons(canvas, halfWidth)
         canvas.restore()
+    }
+
+    private fun drawSideButtons(canvas: Canvas, halfWidth: Float) {
+        fillPaint.color = Color.rgb(191, 194, 203)
+        canvas.drawRoundRect(RectF(halfWidth - 1f, -26f, halfWidth + 2f, -12f), 1.5f, 1.5f, fillPaint)
+        canvas.drawRoundRect(RectF(-halfWidth - 2f, -31f, -halfWidth + 1f, -19f), 1.5f, 1.5f, fillPaint)
+        canvas.drawRoundRect(RectF(-halfWidth - 2f, -14f, -halfWidth + 1f, -2f), 1.5f, 1.5f, fillPaint)
     }
 
     private fun drawCameraSystem(canvas: Canvas) {
@@ -196,10 +215,15 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         canvas.drawRoundRect(RectF(-24f, -58f, 24f, 58f), 9f, 9f, fillPaint)
         fillPaint.shader = null
 
-        fillPaint.color = Color.argb(90, 211, 199, 255)
-        canvas.drawCircle(10f, 24f, 25f, fillPaint)
-        fillPaint.color = Color.argb(105, 94, 209, 207)
-        canvas.drawCircle(-10f, 40f, 17f, fillPaint)
+        fillPaint.color = Color.argb(100, 95, 122, 161)
+        canvas.drawCircle(10f, 25f, 28f, fillPaint)
+        fillPaint.color = Color.argb(120, 74, 148, 151)
+        canvas.drawCircle(-10f, 42f, 20f, fillPaint)
+        canvas.drawRoundRect(RectF(-18f, -43f, 18f, -41f), 1f, 1f, reflectionPaint)
+        val screenOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(80, 255, 255, 255)
+        }
+        canvas.drawRoundRect(RectF(-21f, -54f, -17f, 42f), 2f, 2f, screenOutline)
         fillPaint.color = Color.rgb(13, 14, 21)
         if (isApple) {
             canvas.drawRoundRect(RectF(-9f, -55f, 9f, -49f), 4f, 4f, fillPaint)

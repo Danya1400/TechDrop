@@ -33,7 +33,9 @@ private data class Case(
     val name: String,
     val cost: Int,
     val description: String,
-    val phones: List<Phone>
+    val phones: List<Phone>,
+    val avatar: String = "📦",
+    val accentColor: Int = Color.rgb(160, 96, 254)
 )
 
 private data class CaseRoulette(
@@ -50,14 +52,13 @@ class MainActivity : Activity() {
     private val greenColor = Color.rgb(171, 255, 67)
     private val prefs by lazy { getSharedPreferences("phone_drop", MODE_PRIVATE) }
 
-    private val cases = listOf(
+    private val legacyCases = listOf(
         Case(
             id = "daily",
             name = "Стартовый",
             cost = 100,
             description = "Начни коллекцию — внутри популярные модели.",
             phones = listOf(
-                Phone("a15", "Samsung Galaxy A15", "Обычный", 40, 25),
                 Phone("redmi13", "Redmi Note 13", "Обычный", 65, 20),
                 Phone("pixel6a", "Google Pixel 6a", "Редкий", 90, 12),
                 Phone("iphone12", "iPhone 12", "Редкий", 180, 7),
@@ -126,8 +127,86 @@ class MainActivity : Activity() {
         )
     )
 
+    private val phoneCatalog by lazy {
+        val budgetPhones = listOf(
+            Phone("redmia3", "Redmi A3", "Обычный", 25, 0),
+            Phone("galaxya06", "Samsung Galaxy A06", "Обычный", 30, 0),
+            Phone("motog05", "Moto G05", "Обычный", 35, 0),
+            Phone("realmenote60", "realme Note 60", "Обычный", 38, 0),
+            Phone("redmi14c", "Redmi 14C", "Обычный", 45, 0),
+            Phone("pococ75", "POCO C75", "Обычный", 50, 0),
+            Phone("honorx6b", "HONOR X6b", "Обычный", 55, 0),
+            Phone("galaxya16", "Samsung Galaxy A16", "Обычный", 60, 0),
+            Phone("nokiag42", "Nokia G42", "Обычный", 65, 0),
+            Phone("realme14c", "realme 14C", "Обычный", 70, 0),
+            Phone("motog54", "Moto G54", "Обычный", 80, 0),
+            Phone("realmec75", "realme C75", "Обычный", 85, 0),
+            Phone("redminote14", "Redmi Note 14", "Обычный", 90, 0),
+            Phone("galaxya26", "Samsung Galaxy A26", "Редкий", 120, 0),
+            Phone("pocom7pro", "POCO M7 Pro", "Редкий", 125, 0),
+            Phone("honorx9c", "HONOR X9c", "Редкий", 140, 0)
+        )
+        val catalogById = (legacyCases.flatMap { it.phones } + budgetPhones)
+            .associateBy { it.id }
+        val redmiNote17 = catalogById.getValue("redminote17").copy(
+            rarity = "Обычный",
+            price = 100
+        )
+        (catalogById + (redmiNote17.id to redmiNote17))
+            .values
+            .sortedBy { it.price }
+    }
+
+    private val cases by lazy {
+        val phoneById = phoneCatalog.associateBy { it.id }
+        val regularOdds = listOf(45, 28, 16, 8, 3)
+        val premiumOdds = listOf(40, 28, 17, 10, 5)
+        listOf(
+            makeCase(phoneById, "pocket", "Карманный старт", "🪙", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia3", "galaxya06", "motog05", "realmenote60", "redmi14c"), regularOdds),
+            makeCase(phoneById, "red-tag", "Красный ценник", "🏷️", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("galaxya06", "redmi14c", "pococ75", "honorx6b", "galaxya16"), regularOdds),
+            makeCase(phoneById, "student", "Студенческий вайб", "🎒", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("motog05", "realmenote60", "nokiag42", "motog54", "redminote14"), regularOdds),
+            makeCase(phoneById, "battery", "Заряд на весь день", "🔋", 0xFF75D36B.toInt(), 180, "Бюджетные модели с большим запасом энергии.", listOf("redmi14c", "honorx6b", "realmec75", "redminote17", "honorx9c"), regularOdds),
+            makeCase(phoneById, "colors", "Яркие краски", "🌈", 0xFFD77BE8.toInt(), 220, "Яркие экраны и стильные корпуса.", listOf("galaxya16", "redminote14", "galaxya26", "pocom7pro", "galaxya56"), regularOdds),
+            makeCase(phoneById, "first-photo", "Первые кадры", "📸", 0xFFFFA05E.toInt(), 260, "Камерофоны от доступных моделей до Pixel.", listOf("redminote17", "motoedge50neo", "pixel6a", "galaxya56", "pixel7"), regularOdds),
+            makeCase(phoneById, "turbo", "Турбо-режим", "⚡", 0xFFFFD34D.toInt(), 320, "Шустрые телефоны для игр и приложений.", listOf("pococ75", "pocox7pro", "nord4", "s21fe", "s22"), regularOdds),
+            makeCase(phoneById, "pixel", "Чистый Android", "🤖", 0xFF7FAAFF.toInt(), 390, "Линейка Pixel с фирменными камерами.", listOf("pixel6a", "pixel7", "pixel8", "pixel9", "pixel9pro"), regularOdds),
+            makeCase(phoneById, "apple", "Яблочный сад", "🍏", 0xFF8DD17E.toInt(), 480, "Поколения iPhone — от классики до новинок.", listOf("iphone12", "iphone13", "iphone15", "iphone16", "iphone17"), regularOdds),
+            makeCase(phoneById, "night", "Ночной город", "🌃", 0xFF7B78EA.toInt(), 600, "Флагманы с яркими экранами и камерами.", listOf("s21fe", "s22", "s23", "s24", "s25ultra"), regularOdds),
+            makeCase(phoneById, "fold", "Складной сюрприз", "🦋", 0xFF5CCABD.toInt(), 750, "Складные модели Samsung и Google.", listOf("zflip6", "zflip7", "fold6", "pixel10fold", "fold7"), regularOdds),
+            makeCase(phoneById, "portrait", "Портретный режим", "✨", 0xFFFFB85E.toInt(), 900, "Камерофоны с эффектным дизайном.", listOf("honor200", "honormagic7pro", "honormagic8pro", "xiaomi14", "xiaomi15"), regularOdds),
+            makeCase(phoneById, "neon", "Неоновый импульс", "💜", 0xFFB36BF1.toInt(), 1100, "Необычные корпуса и мощные смартфоны.", listOf("nothing2a", "redminote17", "pocox7pro", "motoedge50neo", "vivoX200ultra"), regularOdds),
+            makeCase(phoneById, "titanium", "Титановый блеск", "💎", 0xFF78C8D6.toInt(), 1400, "Премиальные материалы и топовые модели.", listOf("iphone15pro", "iphone16pro", "iphone17pro", "iphone16promax", "iphone17promax"), premiumOdds),
+            makeCase(phoneById, "gold", "Золотой дроп", "👑", 0xFFFFD05B.toInt(), 1700, "Подборка флагманов для большой коллекции.", listOf("xiaomi15", "s24ultra", "xiaomi17ultra", "vivox300ultra", "iphone17promax"), premiumOdds),
+            makeCase(phoneById, "shield", "Стальной щит", "🛡️", 0xFF9BAAC1.toInt(), 2000, "Надёжные премиальные устройства.", listOf("pixel10proxl", "s25ultra", "iphone17pro", "honormagic8pro", "fold7"), premiumOdds),
+            makeCase(phoneById, "orbit", "Орбита", "🪐", 0xFF8173F3.toInt(), 2400, "Технологии следующего уровня.", listOf("pixel10fold", "iphoneair", "fold7", "iphone17promax", "xiaomi17ultra"), premiumOdds),
+            makeCase(phoneById, "lion", "Золотой лев", "🦁", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("iphone17promax", "vivox300ultra", "honormagic8pro", "pixel10fold", "s25ultra"), premiumOdds),
+            makeCase(phoneById, "black-hole", "Чёрная орбита", "🌑", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("iphone16promax", "pixel10fold", "vivoX200ultra", "vivox300ultra", "fold7"), premiumOdds),
+            makeCase(phoneById, "techdrop-legend", "Легенда TechDrop", "🐉", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("iphone17pro", "iphone17promax", "honormagic8pro", "xiaomi17ultra", "fold7"), premiumOdds)
+        )
+    }
+
+    private fun makeCase(
+        phoneById: Map<String, Phone>,
+        id: String,
+        name: String,
+        avatar: String,
+        accentColor: Int,
+        cost: Int,
+        description: String,
+        phoneIds: List<String>,
+        odds: List<Int>
+    ): Case {
+        require(phoneIds.size == odds.size) { "Phone odds must match the phone list for case $id" }
+        require(odds.sum() == 100) { "Phone odds must total 100 for case $id" }
+        val phones = phoneIds.zip(odds).map { (phoneId, weight) ->
+            requireNotNull(phoneById[phoneId]) { "Unknown phone $phoneId in case $id" }
+                .copy(weight = weight)
+        }
+        return Case(id, name, cost, description, phones, avatar, accentColor)
+    }
+
     private var balance = 1500
-    private var selectedCaseId = "daily"
+    private var selectedCaseId = "pocket"
     private var selectedScreen = "cases"
     private var inventory = mutableMapOf<String, Int>()
     private var pendingPhone: Phone? = null
@@ -138,7 +217,7 @@ class MainActivity : Activity() {
     private var caseRevealRunning = false
     private val contractSelection = mutableMapOf<String, Int>()
     private var xp = 0
-    private val allPhones by lazy { cases.flatMap { it.phones } }
+    private val allPhones by lazy { phoneCatalog }
     private val ranks = listOf(
         "Бронза" to 0,
         "Серебро" to 100,
@@ -201,8 +280,8 @@ class MainActivity : Activity() {
         setContentView(scroll)
         scroll.post { scroll.scrollTo(0, previousScrollY) }
 
-        addText("📱  PhoneDrop", 28, Color.WHITE, bold = true, bottom = 4)
-        addText("Кейсы, апгрейды и коллекция телефонов", 14, mutedColor, bottom = 16)
+        addText("TechDrop", 28, Color.WHITE, bold = true, bottom = 4)
+        addText("Открывай кейсы. Собирай свою коллекцию.", 14, mutedColor, bottom = 16)
         addBalanceCard()
         addNavigation()
         pendingPhone?.let { addRevealCard(it) }
@@ -252,7 +331,7 @@ class MainActivity : Activity() {
     }
 
     private fun addCasesScreen() {
-        addSectionTitle("ВЫБЕРИ КЕЙС")
+        addSectionTitle("КЕЙСЫ · ${cases.size}")
         addCasePicker()
         addSelectedCase()
         addInventory()
@@ -279,37 +358,69 @@ class MainActivity : Activity() {
     }
 
     private fun addCasePicker() {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val horizontal = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
-        }
-        cases.forEach { case ->
-            val selected = case.id == selectedCaseId
-            val button = Button(this).apply {
-                text = case.name
-                textSize = 13f
-                isAllCaps = false
-                setTextColor(if (selected) Color.WHITE else mutedColor)
-                background = rounded(if (selected) accentColor else cardColor, 14)
-                setPadding(dp(14), 0, dp(14), 0)
-                minHeight = dp(48)
-                minWidth = 0
-                stateListAnimator = null
-                setOnClickListener {
-                    if (caseRevealRunning || upgradeSpinRunning) {
-                        toast("Дождись завершения анимации")
-                        return@setOnClickListener
-                    }
-                    selectedCaseId = case.id
-                    render()
-                }
+        cases.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
             }
-            row.addView(button, LinearLayout.LayoutParams(-2, dp(48)).apply {
-                marginEnd = dp(8)
-            })
+            pair.forEachIndexed { index, case ->
+                row.addView(
+                    caseTile(case),
+                    LinearLayout.LayoutParams(0, dp(94), 1f).apply {
+                        if (index == 0) marginEnd = dp(7) else marginStart = dp(7)
+                        bottomMargin = dp(12)
+                    }
+                )
+            }
+            if (pair.size == 1) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(94), 1f).apply {
+                    marginStart = dp(7)
+                })
+            }
+            content.addView(row)
         }
-        content.addView(horizontal, marginBottom(12))
+    }
+
+    private fun caseTile(case: Case): LinearLayout {
+        val selected = case.id == selectedCaseId
+        val avatar = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(case.accentColor, darken(case.accentColor))
+            ).apply {
+                shape = GradientDrawable.OVAL
+            }
+            addView(text(case.avatar, 25, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
+        val details = vertical().apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        details.addView(text(case.name, 12, Color.WHITE, bold = true).apply {
+            maxLines = 2
+        })
+        details.addView(text("${format(case.cost)} 🪙", 11, case.accentColor, bold = true, top = 5))
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(11), dp(10), dp(9), dp(10))
+            background = rounded(cardColor, 16).apply {
+                setStroke(dp(if (selected) 2 else 1), if (selected) case.accentColor else Color.rgb(48, 46, 54))
+            }
+            addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                marginEnd = dp(9)
+            })
+            addView(details, LinearLayout.LayoutParams(0, -1, 1f))
+            setOnClickListener {
+                if (caseRevealRunning || upgradeSpinRunning) {
+                    toast("Дождись завершения анимации")
+                    return@setOnClickListener
+                }
+                selectedCaseId = case.id
+                render()
+            }
+        }
     }
 
     private fun addSelectedCase() {
@@ -370,11 +481,7 @@ class MainActivity : Activity() {
     }
 
     private fun caseHero(case: Case): FrameLayout {
-        val palette = when (case.id) {
-            "pro" -> intArrayOf(Color.rgb(26, 77, 78), Color.rgb(32, 39, 50))
-            "elite" -> intArrayOf(Color.rgb(93, 62, 33), Color.rgb(38, 31, 37))
-            else -> intArrayOf(Color.rgb(71, 45, 99), Color.rgb(35, 29, 47))
-        }
+        val palette = intArrayOf(case.accentColor, Color.rgb(29, 26, 35))
         val hero = FrameLayout(this).apply {
             background = gradient(palette, 16)
             clipChildren = true
@@ -382,7 +489,7 @@ class MainActivity : Activity() {
         val glow = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(45, 205, 179, 255))
+                setColor(Color.argb(55, Color.red(case.accentColor), Color.green(case.accentColor), Color.blue(case.accentColor)))
             }
         }
         hero.addView(glow, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER))
@@ -411,7 +518,7 @@ class MainActivity : Activity() {
                 topMargin = dp(4)
             })
         }
-        hero.addView(text("PHONE DROP", 9, Color.argb(180, 255, 255, 255), bold = true).apply {
+        hero.addView(text("${case.avatar}  ${case.name.uppercase()}", 10, Color.argb(220, 255, 255, 255), bold = true).apply {
             gravity = Gravity.TOP or Gravity.START
         }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
             leftMargin = dp(12)
@@ -1143,6 +1250,13 @@ class MainActivity : Activity() {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), Color.rgb(48, 46, 54))
+    }
+
+    private fun darken(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[2] *= 0.62f
+        return Color.HSVToColor(hsv)
     }
 
     private fun gradient(colors: IntArray, radius: Int) = GradientDrawable(
