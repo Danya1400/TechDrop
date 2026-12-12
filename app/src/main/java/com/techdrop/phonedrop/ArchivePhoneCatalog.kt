@@ -309,9 +309,39 @@ internal val archivePhones = listOf(
     Phone("lgv30archive", "LG V30", "Редкий", 62, 0),
     Phone("lgv40archive", "LG V40 ThinQ", "Редкий", 75, 0),
     Phone("lgv50archive", "LG V50 ThinQ", "Эпический", 140, 0),
-    Phone("lgq6archive", "LG Q6", "Обычный", 25, 0),
+    Phone("lgq6archive", "LG Q6", "Обычный", 25, 0)
+) + expandedArchivePhones
 
+private val expandedFamilies = listOf(
+    "Samsung Galaxy A" to 80,
+    "Redmi Note" to 120,
+    "realme" to 90,
+    "OnePlus Nord" to 140,
+    "vivo Y" to 70,
+    "TECNO Spark" to 60
 )
+
+internal val expandedArchivePhones: List<Phone> = buildList {
+    val suffixes = listOf("", " Lite", " Pro", " 5G", " Pro 5G")
+
+    expandedFamilies.forEachIndexed { familyIndex, (familyName, basePrice) ->
+        repeat(10) { generationIndex ->
+            suffixes.forEachIndexed { suffixIndex, suffix ->
+                val modelNumber = generationIndex * 10 + 1 + suffixIndex
+                val modelName = "$familyName$modelNumber$suffix"
+                val price = basePrice + generationIndex * 45 + suffixIndex * 35
+                val rarity = when {
+                    price >= 1400 -> "Легендарный"
+                    price >= 700 -> "Эпический"
+                    price >= 250 -> "Редкий"
+                    else -> "Обычный"
+                }
+                val id = "expanded${familyIndex + 1}_${generationIndex + 1}_${suffixIndex + 1}"
+                add(Phone(id, modelName, rarity, price, 0))
+            }
+        }
+    }
+}
 
 internal val upgradeOnlyPhoneIds = setOf(
     "redminote10promaxarchive",
