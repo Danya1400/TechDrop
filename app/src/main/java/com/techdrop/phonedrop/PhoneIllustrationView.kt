@@ -7,10 +7,18 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.view.MotionEvent
 import android.view.View
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
-class PhoneIllustrationView(context: Context, private val phone: Phone) : View(context) {
+class PhoneIllustrationView(
+    context: Context,
+    private val phone: Phone,
+    private val interactive: Boolean = false
+) : View(context) {
     private val colors = intArrayOf(
         Color.rgb(113, 120, 132),
         Color.rgb(69, 82, 102),
@@ -70,9 +78,52 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
     private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(28, 255, 255, 255)
     }
+    private var yawDegrees = -18f
+    private var pitchDegrees = 7f
+    private var foldProgress = 0f
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
+    private var movedDuringTouch = false
 
     init {
         contentDescription = phone.model
+        isClickable = interactive
+        isFocusable = interactive
+    }
+
+    fun toggleFold(): Boolean {
+        if (!isFlip) return false
+        foldProgress = if (foldProgress >= 0.5f) 0f else 1f
+        invalidate()
+        return true
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!interactive) return super.onTouchEvent(event)
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastTouchX = event.x
+                lastTouchY = event.y
+                movedDuringTouch = false
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - lastTouchX
+                val dy = event.y - lastTouchY
+                if (abs(dx) + abs(dy) > 2f) movedDuringTouch = true
+                yawDegrees = (yawDegrees + dx * 0.55f).coerceIn(-70f, 70f)
+                pitchDegrees = (pitchDegrees - dy * 0.35f).coerceIn(-35f, 35f)
+                lastTouchX = event.x
+                lastTouchY = event.y
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!movedDuringTouch && isFlip) toggleFold()
+            }
+            MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return true
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -81,8 +132,15 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         if (scale <= 0f) return
 
         canvas.save()
+        val yaw = Math.toRadians(yawDegrees.toDouble()).toFloat()
+        val pitch = Math.toRadians(pitchDegrees.toDouble()).toFloat()
+        val perspectiveScale = (1f - abs(sin(yaw)) * 0.28f) * (1f - abs(pitch) * 0.08f)
+
         canvas.translate((width - 100f * scale) / 2f, (height - 150f * scale) / 2f)
-        canvas.scale(scale, scale)
+        canvas.translate(50f * scale, 75f * scale)
+        canvas.rotate(yawDegrees * 0.12f)
+        canvas.scale(scale * perspectiveScale, scale * (1f - abs(sin(pitch)) * 0.12f))
+        canvas.translate(-50f * scale, -75f * scale)
 
         fillPaint.color = Color.argb(35, Color.red(shellColor), Color.green(shellColor), Color.blue(shellColor))
         canvas.drawCircle(50f, 76f, 48f, fillPaint)
@@ -232,8 +290,10 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
     private fun drawFrontPhone(canvas: Canvas) {
         canvas.save()
-        canvas.translate(38f, 77f)
-        canvas.rotate(-8f)
+        val foldShift = if (isFlip) foldProgress else 0f
+        canvas.translate(38f + foldShift * 24f, 77f + foldShift * 13f)
+        canvas.rotate(-8f - foldShift * 18f)
+        canvas.scale(1f - foldShift * 0.34f, 1f - foldShift * 0.18f)
 
         fillPaint.shader = null
         fillPaint.color = Color.rgb(205, 207, 220)
