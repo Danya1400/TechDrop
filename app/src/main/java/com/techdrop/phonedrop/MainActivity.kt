@@ -3,8 +3,11 @@ package com.techdrop.phonedrop
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.widget.ImageView
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -456,6 +459,7 @@ class MainActivity : Activity() {
     private val accountFriendRequests = mutableListOf<FriendRequestSummary>()
     private val accountIncomingTrades = mutableListOf<TradeOfferSummary>()
     private var socialDataLoadedForUid: String? = null
+    private val galleryAvatarRequestCode = 7317
     private val allPhones by lazy { phoneCatalog }
     private val ranks = listOf(
         "Бронза" to 0,
@@ -2030,7 +2034,6 @@ class MainActivity : Activity() {
     }
 
     private fun addAccountScreen() {
-        addProfileScreen()
         addSectionTitle("АККАУНТ И ДРУЗЬЯ")
         addSecretCollectionValue()
         val setupError = accountRepository.configurationError
@@ -2053,6 +2056,8 @@ class MainActivity : Activity() {
             return
         }
         addSignedInAccount(account)
+        addProfileScreen()
+        addSecretCollectionValue()
         loadAccountSocialData(account.uid)
     }
 
@@ -2143,12 +2148,29 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             background = gradient(intArrayOf(Color.rgb(56, 44, 71), cardColor), 18)
         }
-        val avatar = allPhones.firstOrNull { it.id == account.avatarPhoneId }
-            ?: allPhones.maxByOrNull { it.price }
-        if (avatar != null) {
-            card.addView(PhoneIllustrationView(this, avatar), LinearLayout.LayoutParams(dp(68), dp(102)).apply {
-                marginEnd = dp(12)
-            })
+        val savedAvatarUri = prefs.getString("accountAvatarUri", null)
+        if (!savedAvatarUri.isNullOrBlank()) {
+            val avatarImage = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.rgb(45, 43, 52), 34)
+                clipToOutline = true
+                try {
+                    contentResolver.openInputStream(android.net.Uri.parse(savedAvatarUri))?.use { stream ->
+                        setImageBitmap(BitmapFactory.decodeStream(stream))
+                    }
+                } catch (_: Exception) {
+                    setImageDrawable(null)
+                }
+            }
+            card.addView(avatarImage, LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginEnd = dp(12) })
+        } else {
+            val avatar = allPhones.firstOrNull { it.id == account.avatarPhoneId }
+                ?: allPhones.maxByOrNull { it.price }
+            if (avatar != null) {
+                card.addView(PhoneIllustrationView(this, avatar), LinearLayout.LayoutParams(dp(68), dp(102)).apply {
+                    marginEnd = dp(12)
+                })
+            }
         }
         val details = vertical()
         details.addView(text(account.displayName, 19, Color.WHITE, bold = true, bottom = 3))
@@ -2449,7 +2471,43 @@ class MainActivity : Activity() {
             .show()
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != galleryAvatarRequestCode || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) {
+        }
+        prefs.edit().putString("accountAvatarUri", uri.toString()).apply()
+        render()
+        toast("Фото установлено как аватар")
+    }
+
     private fun chooseAccountAvatar(account: PlayerAccount) {
+        AlertDialog.Builder(this)
+            .setTitle("Аватар аккаунта")
+            .setItems(arrayOf("Фото из галереи", "Телефон из коллекции")) { _, index ->
+                if (index == 0) {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, galleryAvatarRequestCode)
+                } else {
+                    choosePhoneAccountAvatar(account)
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun choosePhoneAccountAvatar(account: PlayerAccount) {
+        prefs.edit().remove("accountAvatarUri").apply()
         val phones = allPhones
             .filter { it.id in discoveredPhoneIds }
             .sortedByDescending { it.price }
