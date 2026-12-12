@@ -112,11 +112,29 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         canvas.drawRoundRect(RectF(-halfWidth + 3f, -51f, halfWidth - 3f, -48f), 2f, 2f, fillPaint)
         drawCameraSystem(canvas)
         if (isFoldable) {
-            strokePaint.color = Color.argb(105, 255, 255, 255)
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(220, 18, 19, 25)
+            canvas.drawRoundRect(RectF(-1.5f, -50f, 1.5f, 50f), 1.5f, 1.5f, fillPaint)
+            strokePaint.color = Color.argb(150, 255, 255, 255)
             canvas.drawLine(4f, -50f, 4f, 50f, strokePaint)
+            fillPaint.color = Color.rgb(221, 223, 230)
+            canvas.drawRoundRect(RectF(-halfWidth - 5f, -58f, -halfWidth - 2f, 58f), 2f, 2f, fillPaint)
+            canvas.drawRoundRect(RectF(halfWidth + 2f, -58f, halfWidth + 5f, 58f), 2f, 2f, fillPaint)
         } else if (isFlip) {
-            strokePaint.color = Color.argb(105, 255, 255, 255)
-            canvas.drawLine(-22f, 0f, 22f, 0f, strokePaint)
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(245, 24, 25, 31)
+            canvas.drawRoundRect(RectF(-24f, -3f, 24f, 3f), 3f, 3f, fillPaint)
+            fillPaint.color = Color.argb(170, 255, 255, 255)
+            canvas.drawRoundRect(RectF(-20f, -1f, 20f, 1f), 1f, 1f, fillPaint)
+            strokePaint.color = Color.argb(120, 255, 255, 255)
+            canvas.drawLine(-22f, -8f, 22f, -8f, strokePaint)
+
+            fillPaint.color = Color.rgb(23, 27, 38)
+            canvas.drawRoundRect(RectF(-15f, -34f, 15f, -8f), 5f, 5f, fillPaint)
+            fillPaint.color = Color.rgb(83, 112, 154)
+            canvas.drawRoundRect(RectF(-12f, -31f, 12f, -11f), 4f, 4f, fillPaint)
+            fillPaint.color = Color.rgb(18, 20, 27)
+            canvas.drawCircle(0f, 0f, 1.5f, fillPaint)
         }
         strokePaint.color = Color.argb(120, 255, 255, 255)
         canvas.drawRoundRect(RectF(-halfWidth + 2f, -53f, halfWidth - 2f, 53f), 9f, 9f, strokePaint)
@@ -248,6 +266,20 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
         strokePaint.color = Color.argb(175, 255, 255, 255)
         canvas.drawRoundRect(RectF(-24f, -58f, 24f, 58f), 9f, 9f, strokePaint)
+
+        if (isFlip) {
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(255, 24, 25, 31)
+            canvas.drawRoundRect(RectF(-25f, -3f, 25f, 3f), 3f, 3f, fillPaint)
+            fillPaint.color = Color.argb(180, 255, 255, 255)
+            canvas.drawRoundRect(RectF(-21f, -1f, 21f, 1f), 1f, 1f, fillPaint)
+        } else if (isFoldable) {
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(220, 18, 19, 25)
+            canvas.drawRoundRect(RectF(-1.5f, -54f, 1.5f, 54f), 1.5f, 1.5f, fillPaint)
+            strokePaint.color = Color.argb(150, 255, 255, 255)
+            canvas.drawLine(3f, -54f, 3f, 54f, strokePaint)
+        }
         canvas.restore()
     }
 }

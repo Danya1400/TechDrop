@@ -2642,10 +2642,30 @@ class MainActivity : Activity() {
 
     private fun addCollectionScreen() {
         addSectionTitle("КОЛЛЕКЦИЯ ТЕЛЕФОНОВ")
-        val summary = panel()
         val foundCount = allPhones.count { it.id in discoveredPhoneIds }
-        summary.addView(text("ОТКРЫТО МОДЕЛЕЙ", 11, mutedColor, bold = true, bottom = 4))
-        summary.addView(text("$foundCount / ${allPhones.size}", 22, Color.WHITE, bold = true))
+        val progress = if (allPhones.isEmpty()) 0f else foundCount.toFloat() / allPhones.size
+        val filledSegments = (progress * 16).toInt().coerceIn(0, 16)
+        val summary = panel().apply {
+            background = gradient(
+                intArrayOf(Color.rgb(54, 43, 69), Color.rgb(32, 30, 38)),
+                16
+            )
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+        }
+        val summaryHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        summaryHeading.addView(text("ОТКРЫТО МОДЕЛЕЙ", 11, mutedColor, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryHeading.addView(text("${(progress * 100).toInt()}%", 11, greenColor, bold = true))
+        summary.addView(summaryHeading)
+        summary.addView(text("$foundCount / ${allPhones.size}", 22, Color.WHITE, bold = true, top = 3, bottom = 7))
+        summary.addView(text(
+            "█".repeat(filledSegments) + "░".repeat(16 - filledSegments),
+            10,
+            greenColor,
+            bold = true
+        ).apply { letterSpacing = 0f })
         content.addView(summary, marginBottom(12))
 
         addCollectionFilter(
@@ -2738,10 +2758,18 @@ class MainActivity : Activity() {
         val card = vertical().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(8), dp(8), dp(8), dp(7))
-            background = rounded(if (discovered) cardColor else Color.rgb(25, 24, 30), 15)
+            background = if (discovered) {
+                gradient(intArrayOf(Color.rgb(38, 36, 46), cardColor), 15)
+            } else {
+                rounded(Color.rgb(25, 24, 30), 15)
+            }
             contentDescription = if (discovered) phone.model else "Неизвестный телефон"
         }
         if (discovered) {
+            val formFactor = phoneSpecifications(phone).formFactor
+            card.addView(text(formFactor.uppercase(), 8, accentColor, bold = true).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, dp(16)))
             card.isClickable = true
             card.isFocusable = true
             card.setOnClickListener { showPhoneSpecsDialog(phone) }
