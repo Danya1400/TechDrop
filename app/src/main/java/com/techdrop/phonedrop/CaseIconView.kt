@@ -101,6 +101,7 @@ class CaseIconView(
         canvas.drawLine(21f, 42f, 21f, 65f, paint)
         canvas.drawLine(79f, 42f, 79f, 65f, paint)
 
+        drawCaseHardware(canvas)
         drawCaseEmblem(canvas)
 
         paint.color = Color.argb(225, 255, 255, 255)
@@ -109,6 +110,59 @@ class CaseIconView(
         canvas.drawLine(75f, 16f, 75f, 28f, paint.apply { strokeWidth = 1f })
         canvas.drawLine(69f, 22f, 81f, 22f, paint)
         canvas.restore()
+    }
+
+    private fun drawCaseHardware(canvas: Canvas) {
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+
+        // Molded handle and its anchor blocks.
+        paint.color = Color.argb(210, 255, 255, 255)
+        paint.strokeWidth = 2.4f
+        val handle = RectF(39f, 18f, 61f, 32f)
+        canvas.drawRoundRect(handle, 7f, 7f, paint)
+        canvas.drawLine(39f, 29f, 39f, 36f, paint.apply { strokeWidth = 3f })
+        canvas.drawLine(61f, 29f, 61f, 36f, paint)
+
+        paint.style = Paint.Style.FILL
+        paint.color = darken(accentColor)
+        canvas.drawRoundRect(RectF(36f, 31f, 43f, 38f), 2f, 2f, paint)
+        canvas.drawRoundRect(RectF(57f, 31f, 64f, 38f), 2f, 2f, paint)
+
+        // Edge rails make the low-profile box read as a solid, reinforced case.
+        paint.color = Color.argb(130, 255, 255, 255)
+        canvas.drawRoundRect(RectF(14f, 38f, 18f, 69f), 2f, 2f, paint)
+        canvas.drawRoundRect(RectF(82f, 38f, 86f, 69f), 2f, 2f, paint)
+        canvas.drawLine(18f, 68f, 50f, 84f, paint.apply { strokeWidth = 1.2f })
+        canvas.drawLine(82f, 68f, 50f, 84f, paint)
+
+        // Front latches and four visible corner rivets.
+        paint.shader = LinearGradient(
+            42f, 64f, 58f, 72f,
+            intArrayOf(Color.rgb(238, 238, 245), darken(accentColor)),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(RectF(43f, 62f, 57f, 69f), 3f, 3f, paint)
+        paint.shader = null
+        paint.color = Color.argb(220, 25, 23, 31)
+        canvas.drawRoundRect(RectF(47f, 64f, 53f, 67f), 1.2f, 1.2f, paint)
+
+        paint.color = Color.argb(180, 255, 255, 255)
+        canvas.drawCircle(20f, 48f, 1f, paint)
+        canvas.drawCircle(80f, 48f, 1f, paint)
+        canvas.drawCircle(20f, 64f, 1f, paint)
+        canvas.drawCircle(80f, 64f, 1f, paint)
+
+        // Accent reflection on the upper-left lid.
+        paint.color = Color.argb(55, 255, 255, 255)
+        path.reset()
+        path.moveTo(20f, 34f)
+        path.lineTo(48f, 21f)
+        path.lineTo(44f, 29f)
+        path.lineTo(21f, 40f)
+        path.close()
+        canvas.drawPath(path, paint)
     }
 
     private fun drawCaseEmblem(canvas: Canvas) {
