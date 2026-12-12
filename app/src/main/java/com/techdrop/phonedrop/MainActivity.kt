@@ -34,7 +34,23 @@ data class Phone(
     val model: String,
     val rarity: String,
     val price: Int,
-    val weight: Int
+    val weight: Int,
+    val screen: String = "",
+    val chipset: String = "",
+    val memory: String = "",
+    val camera: String = "",
+    val battery: String = "",
+    val operatingSystem: String = ""
+)
+
+private data class PhoneSpecs(
+    val screen: String,
+    val chipset: String,
+    val memory: String,
+    val camera: String,
+    val battery: String,
+    val operatingSystem: String,
+    val formFactor: String
 )
 
 private data class Case(
@@ -2726,6 +2742,9 @@ class MainActivity : Activity() {
             contentDescription = if (discovered) phone.model else "Неизвестный телефон"
         }
         if (discovered) {
+            card.isClickable = true
+            card.isFocusable = true
+            card.setOnClickListener { showPhoneSpecsDialog(phone) }
             card.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(62), dp(90)))
             card.addView(text(phone.model, 11, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -2750,6 +2769,168 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(22)))
         }
         return card
+    }
+
+    private fun showPhoneSpecsDialog(phone: Phone) {
+        val specs = phoneSpecifications(phone)
+        val dialog = Dialog(this)
+        val root = vertical().apply {
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = rounded(cardColor, 22)
+        }
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(PhoneIllustrationView(this, phone), LinearLayout.LayoutParams(dp(72), dp(108)).apply {
+            marginEnd = dp(12)
+        })
+        val titleBlock = vertical().apply { gravity = Gravity.CENTER_VERTICAL }
+        titleBlock.addView(text(phone.model, 18, Color.WHITE, bold = true))
+        titleBlock.addView(text("${phone.rarity} · ${format(phone.price)} 🪙", 12, rarityColor(phone.rarity), bold = true, top = 4))
+        heading.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 28f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+            setOnClickListener { dialog.dismiss() }
+        }
+        heading.addView(close, LinearLayout.LayoutParams(dp(36), dp(44)))
+        root.addView(heading, marginBottom(10))
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+        }
+        val details = vertical()
+        val rows = listOf(
+            "Производитель" to phoneBrand(phone),
+            "Серия" to phoneSeries(phone),
+            "Форм-фактор" to specs.formFactor,
+            "Экран" to specs.screen,
+            "Процессор" to specs.chipset,
+            "Память" to specs.memory,
+            "Камера" to specs.camera,
+            "Аккумулятор" to specs.battery,
+            "ОС" to specs.operatingSystem,
+            "Редкость" to phone.rarity,
+            "Цена в коллекции" to "${format(phone.price)} монет"
+        )
+        rows.forEachIndexed { index, (label, value) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = if (index % 2 == 0) rounded(Color.rgb(34, 33, 40), 8)
+                    else rounded(Color.rgb(30, 29, 35), 8)
+            }
+            row.addView(text(label, 11, mutedColor).apply { maxLines = 2 }, LinearLayout.LayoutParams(dp(104), -2))
+            row.addView(text(value, 12, Color.WHITE, bold = true).apply { maxLines = 3 }, LinearLayout.LayoutParams(0, -2, 1f))
+            details.addView(row, marginBottom(4))
+        }
+        scroll.addView(details)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(360)))
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setLayout((dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(24))), -2)
+        dialog.show()
+    }
+
+    private fun phoneSpecifications(phone: Phone): PhoneSpecs {
+        if (phone.screen.isNotBlank() || phone.chipset.isNotBlank()) {
+            return PhoneSpecs(
+                screen = phone.screen.ifBlank { familyScreen(phone) },
+                chipset = phone.chipset.ifBlank { familyChipset(phone) },
+                memory = phone.memory.ifBlank { familyMemory(phone) },
+                camera = phone.camera.ifBlank { familyCamera(phone) },
+                battery = phone.battery.ifBlank { familyBattery(phone) },
+                operatingSystem = phone.operatingSystem.ifBlank { familyOperatingSystem(phone) },
+                formFactor = familyFormFactor(phone)
+            )
+        }
+
+        val model = phone.model
+        val exact = when (model) {
+            "iPhone 12" -> PhoneSpecs("6.1\" OLED, 1170×2532", "Apple A14 Bionic", "4 ГБ RAM / 64–256 ГБ", "Dual 12 Мп + 12 Мп", "2815 мАч", "iOS 14 или новее", "Моноблок")
+            "iPhone 13" -> PhoneSpecs("6.1\" OLED, 1170×2532", "Apple A15 Bionic", "4 ГБ RAM / 128–512 ГБ", "Dual 12 Мп", "3227 мАч", "iOS 15 или новее", "Моноблок")
+            "iPhone 14" -> PhoneSpecs("6.1\" OLED, 1170×2532", "Apple A15 Bionic", "6 ГБ RAM / 128–512 ГБ", "Dual 12 Мп", "3279 мАч", "iOS 16 или новее", "Моноблок")
+            "iPhone 15" -> PhoneSpecs("6.1\" OLED, 1179×2556, 60 Гц", "Apple A16 Bionic", "6 ГБ RAM / 128–512 ГБ", "48 Мп + 12 Мп", "3349 мАч", "iOS 17 или новее", "Моноблок")
+            "iPhone 16" -> PhoneSpecs("6.1\" OLED, 1179×2556, 60 Гц", "Apple A18", "8 ГБ RAM / 128–512 ГБ", "48 Мп + 12 Мп", "3561 мАч", "iOS 18 или новее", "Моноблок")
+            "iPhone 16 Pro" -> PhoneSpecs("6.3\" OLED, 120 Гц", "Apple A18 Pro", "8 ГБ RAM / 128 ГБ–1 ТБ", "48 Мп основная + 48 Мп сверхширокая + 12 Мп теле", "3582 мАч", "iOS 18 или новее", "Моноблок")
+            "iPhone 16 Pro Max" -> PhoneSpecs("6.9\" OLED, 120 Гц", "Apple A18 Pro", "8 ГБ RAM / 256 ГБ–1 ТБ", "48 Мп основная + 48 Мп сверхширокая + 48 Мп теле", "4685 мАч", "iOS 18 или новее", "Моноблок")
+            "Google Pixel 7" -> PhoneSpecs("6.3\" OLED, 1080×2400, 90 Гц", "Google Tensor G2", "8 ГБ RAM / 128–256 ГБ", "50 Мп + 12 Мп сверхширокая", "4355 мАч", "Android 13 или новее", "Моноблок")
+            "Google Pixel 8" -> PhoneSpecs("6.2\" OLED, 1080×2400, 120 Гц", "Google Tensor G3", "8 ГБ RAM / 128–256 ГБ", "50 Мп + 12 Мп сверхширокая", "4575 мАч", "Android 14 или новее", "Моноблок")
+            "Google Pixel 9" -> PhoneSpecs("6.3\" OLED, 1080×2424, 120 Гц", "Google Tensor G4", "12 ГБ RAM / 128–256 ГБ", "50 Мп + 48 Мп сверхширокая", "4700 мАч", "Android 14 или новее", "Моноблок")
+            "Samsung Galaxy S24" -> PhoneSpecs("6.2\" AMOLED, 2340×1080, 120 Гц", "Snapdragon 8 Gen 3", "8 ГБ RAM / 128–256 ГБ", "50 Мп + 12 Мп + 10 Мп теле", "4000 мАч", "Android 14 с One UI", "Моноблок")
+            "Samsung Galaxy S24 Ultra" -> PhoneSpecs("6.8\" AMOLED, 3120×1440, 120 Гц", "Snapdragon 8 Gen 3", "12 ГБ RAM / 256 ГБ–1 ТБ", "200 Мп + 12 Мп + 10 Мп + 50 Мп", "5000 мАч", "Android 14 с One UI", "Моноблок")
+            "Samsung Galaxy Z Fold6" -> PhoneSpecs("7.6\" внутр., 2160×1856 + 6.3\" внеш.", "Snapdragon 8 Gen 3", "12 ГБ RAM / 256 ГБ–1 ТБ", "50 Мп + 12 Мп + 10 Мп", "4400 мАч", "Android 14 с One UI", "Складной")
+            "Samsung Galaxy Z Flip6" -> PhoneSpecs("6.7\" внутр. + 3.4\" внеш., AMOLED", "Snapdragon 8 Gen 3", "12 ГБ RAM / 256–512 ГБ", "50 Мп + 12 Мп сверхширокая", "4000 мАч", "Android 14 с One UI", "Раскладной")
+            else -> null
+        }
+        if (exact != null) return exact
+
+        return PhoneSpecs(
+            screen = familyScreen(phone),
+            chipset = familyChipset(phone),
+            memory = familyMemory(phone),
+            camera = familyCamera(phone),
+            battery = familyBattery(phone),
+            operatingSystem = familyOperatingSystem(phone),
+            formFactor = familyFormFactor(phone)
+        )
+    }
+
+    private fun familyFormFactor(phone: Phone): String = when {
+        phone.model.contains("Fold", ignoreCase = true) || phone.model.contains("Magic V", ignoreCase = true) ||
+            phone.model.contains("X Fold", ignoreCase = true) || phone.model.contains("Find N", ignoreCase = true) ||
+            phone.model.contains("Pocket", ignoreCase = true) || phone.model.contains("Flip", ignoreCase = true) ||
+            phone.model.contains("Razr", ignoreCase = true) -> "Складной"
+        else -> "Моноблок"
+    }
+
+    private fun familyScreen(phone: Phone): String = when {
+        phone.rarity == "Легендарный" -> "6.5–6.9\" AMOLED/OLED, до 120 Гц"
+        phone.rarity == "Эпический" -> "6.3–6.7\" AMOLED/OLED/LCD, 90–120 Гц"
+        phone.rarity == "Редкий" -> "6.1–6.6\" AMOLED/OLED/LCD, до 90 Гц"
+        else -> "6.0–6.5\" IPS/AMOLED, до 90 Гц"
+    }
+
+    private fun familyChipset(phone: Phone): String = when {
+        phoneBrand(phone) == "Apple" -> "Apple Silicon для соответствующего поколения"
+        phone.rarity == "Легендарный" -> "Современный флагманский процессор"
+        phone.rarity == "Эпический" -> "Среднефлагманский процессор"
+        phone.rarity == "Редкий" -> "Среднебюджетный процессор"
+        else -> "Бюджетный процессор"
+    }
+
+    private fun familyMemory(phone: Phone): String = when (phone.rarity) {
+        "Легендарный" -> "8–12 ГБ RAM / 256 ГБ–1 ТБ"
+        "Эпический" -> "6–8 ГБ RAM / 128–256 ГБ"
+        "Редкий" -> "4–8 ГБ RAM / 128–256 ГБ"
+        else -> "2–4 ГБ RAM / 32–128 ГБ"
+    }
+
+    private fun familyCamera(phone: Phone): String = when (phone.rarity) {
+        "Легендарный" -> "Основная камера флагманского уровня с несколько модулями"
+        "Эпический" -> "Основная камера высокого разрешения с дополнительными модулями"
+        "Редкий" -> "Основная камера с одним или двумя дополнительными модулями"
+        else -> "Основная камера с базовым дополнительным модулем или без него"
+    }
+
+    private fun familyBattery(phone: Phone): String = when (phone.rarity) {
+        "Легендарный" -> "4500–5000 мАч"
+        "Эпический" -> "4000–5000 мАч"
+        "Редкий" -> "4000–5000 мАч"
+        else -> "3000–5000 мАч"
+    }
+
+    private fun familyOperatingSystem(phone: Phone): String = when (phoneBrand(phone)) {
+        "Apple" -> "iOS текущего поколения модели"
+        "Samsung" -> "Android с оболочкой One UI"
+        "Google" -> "Android без дополнительных оболочек"
+        else -> "Android с фирменной оболочкой производителя"
     }
 
     private fun phoneBrand(phone: Phone): String {
