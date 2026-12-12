@@ -2810,26 +2810,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val modelView = PhoneIllustrationView(this, phone, interactive = true)
+        val modelView = PhoneIllustrationView(this, phone)
         heading.addView(modelView, LinearLayout.LayoutParams(dp(112), dp(168)).apply {
             marginEnd = dp(12)
         })
         val titleBlock = vertical().apply { gravity = Gravity.CENTER_VERTICAL }
         titleBlock.addView(text(phone.model, 18, Color.WHITE, bold = true))
         titleBlock.addView(text("${phone.rarity} · ${format(phone.price)} 🪙", 12, rarityColor(phone.rarity), bold = true, top = 4))
-        titleBlock.addView(text("Проведи пальцем для вращения", 9, mutedColor, top = 7))
-        if (specs.formFactor == "Складной") {
-            val foldButton = Button(this).apply {
-                text = "Сложить / Раскрыть"
-                textSize = 11f
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                background = rounded(accentColor, 10)
-                stateListAnimator = null
-                setOnClickListener { modelView.toggleFold() }
-            }
-            titleBlock.addView(foldButton, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
-        }
+        titleBlock.addView(text(specs.formFactor, 9, mutedColor, top = 7))
         heading.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
 
         val close = TextView(this).apply {
