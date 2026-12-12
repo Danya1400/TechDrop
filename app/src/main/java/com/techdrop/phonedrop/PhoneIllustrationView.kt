@@ -12,7 +12,6 @@ import android.view.View
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 class PhoneIllustrationView(
     context: Context,
@@ -132,15 +131,22 @@ class PhoneIllustrationView(
         if (scale <= 0f) return
 
         canvas.save()
-        val yaw = Math.toRadians(yawDegrees.toDouble()).toFloat()
-        val pitch = Math.toRadians(pitchDegrees.toDouble()).toFloat()
-        val perspectiveScale = (1f - abs(sin(yaw)) * 0.28f) * (1f - abs(pitch) * 0.08f)
-
         canvas.translate((width - 100f * scale) / 2f, (height - 150f * scale) / 2f)
-        canvas.translate(50f * scale, 75f * scale)
-        canvas.rotate(yawDegrees * 0.12f)
-        canvas.scale(scale * perspectiveScale, scale * (1f - abs(sin(pitch)) * 0.12f))
-        canvas.translate(-50f * scale, -75f * scale)
+
+        if (interactive) {
+            val yaw = Math.toRadians(yawDegrees.toDouble()).toFloat()
+            val pitch = Math.toRadians(pitchDegrees.toDouble()).toFloat()
+            val yawScale = (cos(yaw).coerceAtLeast(0.58f))
+            val pitchScale = (cos(pitch).coerceAtLeast(0.82f))
+
+            canvas.translate(50f * scale, 75f * scale)
+            canvas.rotate(yawDegrees * 0.08f)
+            canvas.scale(yawScale, pitchScale)
+            canvas.translate(-50f, -75f)
+            canvas.scale(scale, scale)
+        } else {
+            canvas.scale(scale, scale)
+        }
 
         fillPaint.color = Color.argb(35, Color.red(shellColor), Color.green(shellColor), Color.blue(shellColor))
         canvas.drawCircle(50f, 76f, 48f, fillPaint)
