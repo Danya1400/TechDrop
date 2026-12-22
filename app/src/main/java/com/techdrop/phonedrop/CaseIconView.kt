@@ -40,6 +40,11 @@ class CaseIconView(
         )
         canvas.drawCircle(50f, 50f, 47f, paint)
         paint.shader = null
+
+        paint.setShadowLayer(7f, 0f, 5f, Color.argb(120, 0, 0, 0))
+        paint.color = Color.argb(18, 255, 255, 255)
+        canvas.drawCircle(50f, 50f, 46f, paint)
+        paint.clearShadowLayer()
         paint.color = Color.argb(35, 255, 255, 255)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.5f
@@ -366,6 +371,63 @@ class CaseIconView(
                 }
                 path.close()
                 canvas.drawPath(path, paint)
+            }
+            "starter-free" -> {
+                canvas.drawLine(34f, 47f, 34f, 61f, paint.apply { strokeWidth = 2.2f })
+                canvas.drawLine(27f, 54f, 41f, 54f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 54f, 3f, paint)
+            }
+            "retro" -> {
+                canvas.drawRoundRect(RectF(27f, 49f, 41f, 61f), 3f, 3f, paint)
+                paint.style = Paint.Style.STROKE
+                canvas.drawCircle(34f, 55f, 3f, paint.apply { strokeWidth = 1.4f })
+                paint.style = Paint.Style.FILL
+            }
+            "gamer" -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawLine(28f, 61f, 40f, 49f, paint)
+                canvas.drawLine(28f, 49f, 40f, 61f, paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(34f, 55f, 2.8f, paint)
+            }
+            "camera-pro" -> {
+                canvas.drawRoundRect(RectF(26f, 50f, 42f, 61f), 3f, 3f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 55f, 4f, paint)
+                paint.color = Color.WHITE
+                canvas.drawCircle(34f, 55f, 1.8f, paint)
+            }
+            "compact" -> {
+                canvas.drawRoundRect(RectF(30f, 47f, 38f, 63f), 3f, 3f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawRoundRect(RectF(32f, 51f, 36f, 59f), 1f, 1f, paint)
+            }
+            "ultrafold", "flip-night" -> {
+                canvas.drawRoundRect(RectF(27f, 47f, 33f, 62f), 2f, 2f, paint)
+                canvas.drawRoundRect(RectF(35f, 47f, 41f, 62f), 2f, 2f, paint)
+                paint.color = darken(accentColor)
+                canvas.drawRect(33f, 48f, 35f, 61f, paint)
+            }
+            "samsung" -> {
+                path.reset()
+                path.moveTo(34f, 47f)
+                path.lineTo(41f, 54f)
+                path.lineTo(34f, 62f)
+                path.lineTo(27f, 54f)
+                path.close()
+                canvas.drawPath(path, paint)
+                paint.color = darken(accentColor)
+                canvas.drawCircle(34f, 54f, 2.2f, paint)
+            }
+            "nothing-lab" -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawCircle(34f, 54f, 7f, paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(30f, 51f, 1.2f, paint)
+                canvas.drawCircle(38f, 57f, 1.2f, paint)
             }
             else -> {
                 canvas.drawCircle(34f, 54f, 6f, paint)

@@ -377,6 +377,16 @@ class MainActivity : Activity() {
         )
         (catalogById + (redmiNote17.id to redmiNote17))
             .values
+            .map { phone ->
+                val balancedPrice = when (phone.rarity) {
+                    "Обычный" -> phone.price.coerceIn(15, 360)
+                    "Редкий" -> phone.price.coerceIn(100, 950)
+                    "Эпический" -> phone.price.coerceIn(420, 2200)
+                    "Легендарный" -> phone.price.coerceIn(1200, 8500)
+                    else -> phone.price
+                }
+                phone.copy(price = balancedPrice)
+            }
             .sortedBy { it.price }
     }
 
@@ -385,6 +395,7 @@ class MainActivity : Activity() {
         val regularOdds = listOf(55, 20, 10, 5, 3, 2, 2, 1, 1, 1)
         val premiumOdds = listOf(59, 18, 8, 5, 3, 2, 2, 1, 1, 1)
         listOf(
+            makeCase(phoneById, "starter-free", "Бесплатный старт", 0xFF9EE66D.toInt(), 0, "Один бесплатный розыгрыш между редкими находками.", listOf("redmia4", "galaxya04e", "nokiac32", "redmi12c", "motoe13", "pococ40", "redmi13base", "redmi15base", "pococ85", "honorx6c"), regularOdds),
             makeCase(phoneById, "pocket", "На сдачу", 0xFF53C8A4.toInt(), 80, "Доступные смартфоны для первой коллекции.", listOf("redmia4", "redmi13base", "redmi15base", "pococ85", "honorx6c", "galaxya04e", "redmi12c", "pococ40", "motoe13", "nokiac32"), regularOdds),
             makeCase(phoneById, "red-tag", "Красная цена", 0xFFFF795E.toInt(), 100, "Бюджетные находки по приятной цене.", listOf("pocom7", "infinixhot60i", "motog45", "tecnospark40", "galaxya25", "tecnospark20c", "infinixsmart8", "honorx5plus", "realmec51", "redmia2plus"), regularOdds),
             makeCase(phoneById, "student", "Первый дроп", 0xFF56A9F5.toInt(), 140, "Практичные телефоны на каждый день.", listOf("nokiag50", "galaxya24", "galaxya35", "realme12", "motog75", "galaxya145g", "redminote12", "pocom5", "motog32", "vivoy17s"), regularOdds),
@@ -404,7 +415,15 @@ class MainActivity : Activity() {
             makeCase(phoneById, "orbit", "Орбита", 0xFF8173F3.toInt(), 2400, "Складные технологии с разными конструкциями.", listOf("oneplusopen", "honormagicv3", "vivoxfold3pro", "oppofindn5", "honormagicv5", "zflip7fe", "oppofindn3flip", "tecnophantomvflip", "infinixzeroflip", "razr40ultra"), premiumOdds),
             makeCase(phoneById, "lion", "Большой куш", 0xFFF4AE49.toInt(), 2800, "Самые статусные модели коллекции.", listOf("galaxya55", "pixel8a", "fold6", "s24ultra", "pixel10proxl", "iphone16plus", "xiaomi15pro", "huaweimate70pro", "vivox200pro", "oppofindx8ultra"), premiumOdds),
             makeCase(phoneById, "black-hole", "Чёрная дыра", 0xFF7773A8.toInt(), 3300, "Редкие смартфоны из глубины каталога.", listOf("nordce5", "iphone14plus", "s24ultra", "pixel10fold", "fold7", "galaxyw25", "huaweipurax", "honormagicv4", "xiaomimixfold3", "vivoxfoldplus"), premiumOdds),
-            makeCase(phoneById, "techdrop-legend", "Джекпот", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("galaxya55", "pixel9a", "s25ultra", "pixel10proxl", "iphone17pro", "galaxyw26", "xiaomi17promax", "honormagicv6", "huaweimatex7", "pixel10a"), premiumOdds)
+            makeCase(phoneById, "techdrop-legend", "Джекпот", 0xFFFF775F.toInt(), 4000, "Главный кейс для охотников за легендами.", listOf("galaxya55", "pixel9a", "s25ultra", "pixel10proxl", "iphone17pro", "galaxyw26", "xiaomi17promax", "honormagicv6", "huaweimatex7", "pixel10a"), premiumOdds),
+            makeCase(phoneById, "retro", "Раритет", 0xFFD69B68.toInt(), 260, "Старые и культовые модели с характером.", listOf("nokia7plusarchive", "nokia8archive", "motog7archive", "galaxys7archive", "huaweip20proarchive", "iphone11", "galaxyj7primearchive", "redminote7archive", "redminote8archive", "pocox3archive"), regularOdds),
+            makeCase(phoneById, "gamer", "Игровой режим", 0xFF7FE0A4.toInt(), 520, "Производительные телефоны для игр и потоков.", listOf("pocof5pro", "redmik60", "oneplusnord3", "nord4", "pocox7pro", "motorolaedge40pro", "realme11proplus", "s21fe", "galaxys23ultra", "oneplus11"), premiumOdds),
+            makeCase(phoneById, "camera-pro", "Профессиональная камера", 0xFFEF83A2.toInt(), 980, "Камерофоны для фото и видео высокого уровня.", listOf("honor200pro", "xiaomi14ultra", "xiaomi15ultra", "vivox100pro", "honor90", "pixel9profold", "iphone15promax", "s24ultra", "oppofindx8ultra", "vivox200pro"), premiumOdds),
+            makeCase(phoneById, "compact", "Компакт", 0xFF86B7E8.toInt(), 680, "Небольшие и удобные модели для одной руки.", listOf("iphone12mini", "iphone13mini", "pixel7a", "pixel8", "s21fe", "nokiag50", "xiaomi12litearchive", "oneplusnord3", "iphone16e", "pixel9a"), regularOdds),
+            makeCase(phoneById, "ultrafold", "Ultra Fold", 0xFF50CBD4.toInt(), 2800, "Премиум-категория складных флагманов.", listOf("fold4", "fold5", "fold6", "fold7", "googlepixelfold", "pixel10fold", "oppofindn3", "honormagicv3", "vivoxfold3pro", "huaweimatex6"), premiumOdds),
+            makeCase(phoneById, "flip-night", "Ночная раскладушка", 0xFFAF8BFF.toInt(), 1900, "Стильные раскладные модели с яркими экранами.", listOf("zflip3", "zflip4", "zflip5", "razr40", "razr2022", "oppofindn2flip", "zflip7fe", "nubiaflip2", "xiaomimixflip", "razr40ultra"), premiumOdds),
+            makeCase(phoneById, "samsung", "Samsung Vault", 0xFF5E82EC.toInt(), 1350, "Линейка Galaxy от средних до ультра-моделей.", listOf("galaxya55", "galaxya54", "galaxyw25", "s22", "s23fe", "s24", "s24ultra", "s25ultra", "fold6", "fold7"), premiumOdds),
+            makeCase(phoneById, "nothing-lab", "Nothing Lab", 0xFFCACED8.toInt(), 760, "Минималистичные Nothing-телефоны всех поколений.", listOf("nothingphone1", "nothingphone2", "nothingphone2aplus", "nothingphone3", "nothing2a", "nothing3a", "motoedge50neo", "pocox7pro", "nordce4lite", "redminote17"), premiumOdds)
         )
     }
 
@@ -896,14 +915,20 @@ class MainActivity : Activity() {
         details.addView(text(case.name, 12, Color.WHITE, bold = true).apply {
             maxLines = 2
         })
-        details.addView(text("${format(case.cost)} 🪙", 11, case.accentColor, bold = true, top = 5))
+        details.addView(text(if (case.cost == 0) "БЕСПЛАТНО" else "${format(case.cost)} 🪙", 11, if (case.cost == 0) greenColor else case.accentColor, bold = true, top = 5))
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(11), dp(10), dp(9), dp(10))
-            background = rounded(cardColor, 16).apply {
-                setStroke(dp(if (selected) 2 else 1), if (selected) case.accentColor else Color.rgb(48, 46, 54))
+            background = if (selected) {
+                gradient(intArrayOf(Color.argb(255, 46, 39, 57), Color.argb(255, 31, 29, 36)), 16).apply {
+                    setStroke(dp(2), case.accentColor)
+                }
+            } else {
+                gradient(intArrayOf(Color.rgb(38, 36, 44), cardColor), 16).apply {
+                    setStroke(dp(1), Color.rgb(48, 46, 54))
+                }
             }
             addView(CaseIconView(this@MainActivity, case.id, case.accentColor), LinearLayout.LayoutParams(dp(68), dp(68)).apply {
                 marginEnd = dp(7)
@@ -966,7 +991,7 @@ class MainActivity : Activity() {
         card.addView(text(oddsText, 12, Color.rgb(214, 214, 227), bottom = 16))
 
         val openButton = Button(this).apply {
-            text = if (!hasUnresolvedDrops()) "ВЫБРАТЬ КЕЙС · 🪙 ${format(case.cost)}"
+            text = if (!hasUnresolvedDrops()) if (case.cost == 0) "ОТКРЫТЬ БЕСПЛАТНО" else "ВЫБРАТЬ КЕЙС · 🪙 ${format(case.cost)}"
             else "СНАЧАЛА РАЗБЕРИ ВЫПАВШИЕ ТЕЛЕФОНЫ"
             textSize = 14f
             isAllCaps = false
@@ -992,7 +1017,7 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener {
             if (activeCaseDialog === dialog) activeCaseDialog = null
         }
-        val maximumAffordable = (balance / case.cost).coerceAtMost(maxCaseBatch)
+        val maximumAffordable = if (case.cost <= 0) maxCaseBatch else (balance / case.cost).coerceAtMost(maxCaseBatch)
         var quantity = 1
         val root = vertical().apply {
             setPadding(dp(18), dp(16), dp(18), dp(16))
@@ -1009,7 +1034,7 @@ class MainActivity : Activity() {
         })
         val titleBlock = vertical().apply { gravity = Gravity.CENTER_VERTICAL }
         titleBlock.addView(text(case.name, 20, Color.WHITE, bold = true))
-        titleBlock.addView(text("${format(case.cost)} 🪙 за кейс", 13, case.accentColor, bold = true, top = 4))
+        titleBlock.addView(text(if (case.cost == 0) "БЕСПЛАТНО" else "${format(case.cost)} 🪙 за кейс", 13, if (case.cost == 0) greenColor else case.accentColor, bold = true, top = 4))
         heading.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
         val close = TextView(this).apply {
             text = "×"
@@ -1181,7 +1206,7 @@ class MainActivity : Activity() {
                 topMargin = dp(4)
             })
         }
-        hero.addView(text("${case.name.uppercase()}  ·  ${format(case.cost)} 🪙", 10, Color.argb(220, 255, 255, 255), bold = true).apply {
+        hero.addView(text(if (case.cost == 0) "${case.name.uppercase()}  ·  БЕСПЛАТНО" else "${case.name.uppercase()}  ·  ${format(case.cost)} 🪙", 10, Color.argb(220, 255, 255, 255), bold = true).apply {
             gravity = Gravity.TOP or Gravity.START
         }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
             leftMargin = dp(12)
@@ -2640,7 +2665,8 @@ class MainActivity : Activity() {
             }
 
             val farmRemaining = (lastFarmClaimAt + farmCooldownMs - now).coerceAtLeast(0)
-            val needsCoins = balance < cases.minOf { it.cost }
+            val cheapestPaidCase = cases.filter { it.cost > 0 }.minOfOrNull { it.cost } ?: 1
+        val needsCoins = balance < cheapestPaidCase
             farmStatus.text = when {
                 !needsCoins -> "Фарм откроется, когда не хватит на самый дешёвый кейс."
                 farmRemaining > 0 -> "Следующий сбор через ${formatDuration(farmRemaining)}."
@@ -2682,7 +2708,8 @@ class MainActivity : Activity() {
 
     private fun claimFarmReward() {
         val now = System.currentTimeMillis()
-        if (balance >= cases.minOf { it.cost }) {
+        val cheapestPaidCase = cases.filter { it.cost > 0 }.minOfOrNull { it.cost } ?: 1
+        if (balance >= cheapestPaidCase) {
             toast("Фарм доступен, когда не хватает на самый дешёвый кейс")
             return
         }

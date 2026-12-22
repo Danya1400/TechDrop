@@ -92,6 +92,8 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
 
         fillPaint.color = Color.argb(35, Color.red(shellColor), Color.green(shellColor), Color.blue(shellColor))
         canvas.drawCircle(50f, 76f, 48f, fillPaint)
+        fillPaint.color = Color.argb(18, 255, 255, 255)
+        canvas.drawOval(RectF(8f, 20f, 92f, 132f), fillPaint)
         fillPaint.color = Color.argb(48, 0, 0, 0)
         fillPaint.setShadowLayer(10f, 0f, 7f, Color.argb(85, 0, 0, 0))
         canvas.drawRoundRect(RectF(12f, 12f, 78f, 139f), 16f, 16f, fillPaint)
@@ -309,6 +311,11 @@ class PhoneIllustrationView(context: Context, private val phone: Phone) : View(c
         fillPaint.shader = screenGradient
         canvas.drawRoundRect(RectF(-24f, -58f, 24f, 58f), 9f, 9f, fillPaint)
         fillPaint.shader = null
+
+        fillPaint.color = Color.argb(58, 255, 255, 255)
+        canvas.drawRoundRect(RectF(-20f, -54f, -14f, 42f), 3f, 3f, fillPaint)
+        fillPaint.color = Color.argb(24, 255, 255, 255)
+        canvas.drawRoundRect(RectF(15f, -50f, 21f, 48f), 3f, 3f, fillPaint)
 
         fillPaint.color = Color.argb(100, 95, 122, 161)
         canvas.drawCircle(10f, 25f, 28f, fillPaint)
